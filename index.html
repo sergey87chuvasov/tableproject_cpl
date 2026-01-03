@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Табель учета рабочего времени</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1><i class="fas fa-clock"></i> Табель рабочего времени <span class="realtime-indicator">Режим реального времени</span></h1>
+            <div class="header-controls">
+                <div class="month-selector">
+                    <button class="btn-icon" id="prev-month" title="Предыдущий месяц"><i class="fas fa-chevron-left"></i></button>
+                    <h2 id="current-month">Август 2024</h2>
+                    <button class="btn-icon" id="next-month" title="Следующий месяц"><i class="fas fa-chevron-right"></i></button>
+                    <button class="btn btn-secondary" id="current-month-btn"><i class="fas fa-calendar-day"></i> Текущий</button>
+                </div>
+                <div class="header-actions">
+                    <button class="btn btn-print" id="print-btn"><i class="fas fa-print"></i> Печать</button>
+                    <button class="btn btn-save" id="save-btn"><i class="fas fa-save"></i> Сохранить</button>
+                </div>
+            </div>
+        </header>
+
+        <main class="main-content">
+            <!-- Панель быстрого анализа -->
+            <div class="analytics-panel">
+                <div class="stat-card">
+                    <i class="fas fa-clock"></i>
+                    <div class="stat-info">
+                        <span class="stat-value" id="avg-hours">0</span>
+                        <span class="stat-label">Средние часы/день</span>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <i class="fas fa-user-check"></i>
+                    <div class="stat-info">
+                        <span class="stat-value" id="attendance-rate">0%</span>
+                        <span class="stat-label">Посещаемость</span>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <i class="fas fa-calendar-times"></i>
+                    <div class="stat-info">
+                        <span class="stat-value" id="absent-count">0</span>
+                        <span class="stat-label">Пропусков</span>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <i class="fas fa-chart-line"></i>
+                    <div class="stat-info">
+                        <span class="stat-value" id="overtime-hours">0</span>
+                        <span class="stat-label">Переработка</span>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <i class="fas fa-users"></i>
+                    <div class="stat-info">
+                        <span class="stat-value" id="active-employees">0</span>
+                        <span class="stat-label">Активных</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Панель управления таблицей -->
+            <div class="table-controls">
+                <div class="left-controls">
+                    <div class="search-box">
+                        <i class="fas fa-search"></i>
+                        <input type="text" id="search-input" placeholder="Поиск сотрудника...">
+                        <button class="btn-icon" id="clear-search" title="Очистить поиск"><i class="fas fa-times"></i></button>
+                    </div>
+                    <div class="selection-info" id="selection-info">
+                        <i class="fas fa-user-check"></i> Выбрано: <span id="selected-count">0</span>
+                    </div>
+                </div>
+                <div class="right-controls">
+                    <button class="btn btn-templates" id="templates-btn"><i class="fas fa-layer-group"></i> Шаблоны</button>
+                    <button class="btn btn-group" id="group-operations-btn"><i class="fas fa-users-cog"></i> Групповые операции</button>
+                </div>
+            </div>
+
+            <!-- Таблица -->
+            <div class="table-container">
+                <table class="time-table" id="timeSheet">
+                    <thead>
+                        <tr>
+                            <th rowspan="2" class="select-all">
+                                <input type="checkbox" id="select-all">
+                            </th>
+                            <th rowspan="2">№</th>
+                            <th rowspan="2">ФИО</th>
+                            <th rowspan="2">Отдел</th>
+                            <th rowspan="2">Должность</th>
+                            <th rowspan="2">Таб. №</th>
+                            <th colspan="31" class="days-header">Дни месяца</th>
+                            <th rowspan="2" class="total-header">
+                                <div>Итого</div>
+                                <div class="mini-chart-header">График</div>
+                            </th>
+                        </tr>
+                        <tr class="day-numbers">
+                            <!-- Дни месяца будут сгенерированы JavaScript -->
+                        </tr>
+                    </thead>
+                    <tbody id="employees-tbody">
+                        <!-- Строки будут сгенерированы JavaScript -->
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td colspan="38" class="table-info">
+                                <div class="info-items">
+                                    <span class="info-text"><i class="fas fa-users"></i> Всего сотрудников: <strong id="total-employees">25</strong></span>
+                                    <span class="info-text"><i class="fas fa-mouse-pointer"></i> Кликните 2 раза для отметки</span>
+                                    <span class="info-text"><i class="fas fa-info-circle"></i> Статус: <span id="save-status" class="status-saved">Сохранено</span></span>
+                                </div>
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <!-- Основные кнопки управления -->
+            <div class="controls">
+                <div class="left-controls">
+                    <button class="btn btn-success" id="add-employee"><i class="fas fa-user-plus"></i> Добавить</button>
+                    <button class="btn btn-warning" id="edit-employee" disabled><i class="fas fa-user-edit"></i> Редактировать</button>
+                    <button class="btn btn-danger" id="delete-employee" disabled><i class="fas fa-user-minus"></i> Удалить</button>
+                    <button class="btn btn-planning" id="planning-btn"><i class="fas fa-calendar-alt"></i> Планировщик</button>
+                </div>
+                
+                <div class="right-controls">
+                    <div class="view-controls">
+                        <span>Вид:</span>
+                        <button class="btn-icon active" id="view-default" title="Обычный вид"><i class="fas fa-table"></i></button>
+                        <button class="btn-icon" id="view-compact" title="Компактный вид"><i class="fas fa-mobile-alt"></i></button>
+                    </div>
+                    <button class="btn btn-export" id="export-btn"><i class="fas fa-file-export"></i> Экспорт</button>
+                </div>
+            </div>
+        </main>
+
+        <footer class="footer">
+            <p>Табель учета рабочего времени v2.0 | Для бухгалтерии | <small id="current-date"></small></p>
+        </footer>
+    </div>
+
+    <!-- Модальное окно для отметок -->
+    <div class="modal" id="mark-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Отметка для <span id="mark-employee-name"></span></h3>
+                <button class="close-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="mark-day">День:</label>
+                    <input type="text" id="mark-day" disabled>
+                </div>
+                <div class="marks-grid" id="marks-container">
+                    <!-- Отметки будут сгенерированы JavaScript -->
+                </div>
+                <div class="custom-hours">
+                    <label for="custom-hours">Или укажите часы:</label>
+                    <input type="number" id="custom-hours" min="0" max="24" step="0.5" placeholder="0-24">
+                    <button class="btn-small" id="apply-custom">Применить</button>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary close-modal">Отмена</button>
+                <button class="btn btn-danger" id="clear-mark">Очистить</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно шаблонов -->
+    <div class="modal" id="templates-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Шаблоны заполнения</h3>
+                <button class="close-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="templates-grid">
+                    <div class="template-card" data-template="standard">
+                        <i class="fas fa-calendar-check"></i>
+                        <h4>Стандартно</h4>
+                        <p>8 часов в рабочие дни</p>
+                        <button class="btn btn-primary btn-block apply-template">Применить</button>
+                    </div>
+                    <div class="template-card" data-template="shift">
+                        <i class="fas fa-exchange-alt"></i>
+                        <h4>Смены 2/2</h4>
+                        <p>График день/ночь/отсыпной/выходной</p>
+                        <button class="btn btn-primary btn-block apply-template">Применить</button>
+                    </div>
+                    <div class="template-card" data-template="copy">
+                        <i class="fas fa-copy"></i>
+                        <h4>Копировать</h4>
+                        <p>Из предыдущего месяца</p>
+                        <button class="btn btn-primary btn-block apply-template">Применить</button>
+                    </div>
+                    <div class="template-card" data-template="vacation">
+                        <i class="fas fa-umbrella-beach"></i>
+                        <h4>Отпуск</h4>
+                        <p>Проставить отпуск на период</p>
+                        <button class="btn btn-primary btn-block apply-template">Применить</button>
+                    </div>
+                </div>
+                <div class="template-range">
+                    <div class="form-group">
+                        <label for="template-start">Начало периода:</label>
+                        <input type="number" id="template-start" min="1" max="31" value="1">
+                    </div>
+                    <div class="form-group">
+                        <label for="template-end">Конец периода:</label>
+                        <input type="number" id="template-end" min="1" max="31" value="31">
+                    </div>
+                </div>
+                <div class="template-target">
+                    <label>Применить к:</label>
+                    <div class="target-options">
+                        <label><input type="radio" name="target" value="selected" checked> Выбранным</label>
+                        <label><input type="radio" name="target" value="all"> Всем</label>
+                        <label><input type="radio" name="target" value="department"> Отделу</label>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary close-modal">Закрыть</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно групповых операций -->
+    <div class="modal" id="group-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Групповые операции</h3>
+                <button class="close-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="group-operations">
+                    <div class="operation-card" data-operation="set-hours">
+                        <i class="fas fa-clock"></i>
+                        <h4>Установить часы</h4>
+                        <p>Одинаковые часы для всех выбранных</p>
+                        <div class="operation-form" style="display: none;">
+                            <input type="number" class="group-hours" min="0" max="24" step="0.5" placeholder="Часы">
+                            <button class="btn btn-primary btn-small apply-group">Применить</button>
+                        </div>
+                    </div>
+                    <div class="operation-card" data-operation="set-mark">
+                        <i class="fas fa-tag"></i>
+                        <h4>Установить отметку</h4>
+                        <p>Одинаковую отметку для всех</p>
+                        <div class="operation-form" style="display: none;">
+                            <select class="group-mark">
+                                <option value="Я">Я - Явка (8ч)</option>
+                                <option value="ОТ">ОТ - Отпуск</option>
+                                <option value="Б">Б - Больничный</option>
+                                <option value="ПР">ПР - Прогул</option>
+                                <option value="В">В - Выходной</option>
+                            </select>
+                            <button class="btn btn-primary btn-small apply-group">Применить</button>
+                        </div>
+                    </div>
+                    <div class="operation-card" data-operation="copy-data">
+                        <i class="fas fa-copy"></i>
+                        <h4>Копировать данные</h4>
+                        <p>Скопировать часы между сотрудниками</p>
+                    </div>
+                    <div class="operation-card" data-operation="edit-data">
+                        <i class="fas fa-edit"></i>
+                        <h4>Массовое редактирование</h4>
+                        <p>Изменить отдел/должность</p>
+                    </div>
+                </div>
+                <div class="group-info">
+                    <p><i class="fas fa-info-circle"></i> Выбрано сотрудников: <strong id="group-selected-count">0</strong></p>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary close-modal">Закрыть</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно планировщика -->
+    <div class="modal" id="planning-modal">
+        <div class="modal-content wide-modal">
+            <div class="modal-header">
+                <h3>Планировщик отпусков и отсутствий</h3>
+                <button class="close-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="planning-controls">
+                    <div class="planning-type">
+                        <h4>Тип отсутствия:</h4>
+                        <div class="absence-types">
+                            <button class="btn-absence active" data-type="vacation">
+                                <i class="fas fa-umbrella-beach"></i> Отпуск
+                            </button>
+                            <button class="btn-absence" data-type="sick">
+                                <i class="fas fa-first-aid"></i> Больничный
+                            </button>
+                            <button class="btn-absence" data-type="business">
+                                <i class="fas fa-plane"></i> Командировка
+                            </button>
+                            <button class="btn-absence" data-type="dayoff">
+                                <i class="fas fa-home"></i> Отгул
+                            </button>
+                        </div>
+                    </div>
+                    <div class="planning-period">
+                        <div class="form-group">
+                            <label for="planning-start">С:</label>
+                            <input type="date" id="planning-start">
+                        </div>
+                        <div class="form-group">
+                            <label for="planning-end">По:</label>
+                            <input type="date" id="planning-end">
+                        </div>
+                    </div>
+                </div>
+                <div class="planning-timeline">
+                    <h4>Календарь месяца:</h4>
+                    <div class="month-calendar" id="month-calendar">
+                        <!-- Календарь будет сгенерирован JavaScript -->
+                    </div>
+                </div>
+                <div class="planning-employees">
+                    <h4>Сотрудники:</h4>
+                    <div class="employees-list" id="planning-employees">
+                        <!-- Список сотрудников будет сгенерирован JavaScript -->
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary close-modal">Отмена</button>
+                <button class="btn btn-primary" id="apply-planning">Применить</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно для добавления/редактирования сотрудника -->
+    <div class="modal" id="employee-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="employee-modal-title">Добавление сотрудника</h3>
+                <button class="close-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="employee-fullname">ФИО *</label>
+                        <input type="text" id="employee-fullname" placeholder="Иванов Иван Иванович" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="employee-department">Отдел *</label>
+                        <select id="employee-department" required>
+                            <option value="">Выберите отдел</option>
+                            <option value="ИТ">ИТ</option>
+                            <option value="Бухгалтерия">Бухгалтерия</option>
+                            <option value="Отдел продаж">Отдел продаж</option>
+                            <option value="Производство">Производство</option>
+                            <option value="Логистика">Логистика</option>
+                            <option value="Маркетинг">Маркетинг</option>
+                            <option value="Кадры">Кадры</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="employee-position">Должность *</label>
+                        <select id="employee-position" required>
+                            <option value="">Выберите должность</option>
+                            <option value="Разработчик">Разработчик</option>
+                            <option value="Бухгалтер">Бухгалтер</option>
+                            <option value="Менеджер">Менеджер</option>
+                            <option value="Инженер">Инженер</option>
+                            <option value="Дизайнер">Дизайнер</option>
+                            <option value="Аналитик">Аналитик</option>
+                            <option value="Тестировщик">Тестировщик</option>
+                            <option value="Директор">Директор</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="employee-id">Табельный номер *</label>
+                        <input type="text" id="employee-id" placeholder="Например: 1001" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="employee-note">Примечание</label>
+                    <textarea id="employee-note" rows="2" placeholder="Дополнительная информация..."></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="default-hours">Стандартный рабочий день (часов):</label>
+                    <input type="number" id="default-hours" min="0" max="12" step="0.5" value="8">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary close-modal">Отмена</button>
+                <button class="btn btn-primary" id="save-employee">Сохранить</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно подтверждения удаления -->
+    <div class="modal" id="confirm-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Подтверждение удаления</h3>
+                <button class="close-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p id="confirm-message">Вы уверены, что хотите удалить выбранных сотрудников?</p>
+                <p class="warning-text"><i class="fas fa-exclamation-triangle"></i> Это действие нельзя отменить!</p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary close-modal">Отмена</button>
+                <button class="btn btn-danger" id="confirm-delete">Удалить</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно печати -->
+    <div class="modal" id="print-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Настройки печати</h3>
+                <button class="close-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="print-range">Диапазон печати:</label>
+                    <select id="print-range">
+                        <option value="all">Все сотрудники</option>
+                        <option value="selected">Только выбранные</option>
+                        <option value="visible">Только видимые (после поиска)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="print-period">Период:</label>
+                    <select id="print-period">
+                        <option value="current">Текущий месяц</option>
+                        <option value="full">Весь месяц</option>
+                        <option value="worked">Только рабочие дни</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" id="print-totals" checked>
+                        Включать итоговые значения
+                    </label>
+                </div>
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" id="print-charts" checked>
+                        Включать графики
+                    </label>
+                </div>
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" id="print-color" checked>
+                        Цветная печать
+                    </label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary close-modal">Отмена</button>
+                <button class="btn btn-primary" id="do-print"><i class="fas fa-print"></i> Печатать</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
