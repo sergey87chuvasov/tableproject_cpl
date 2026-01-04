@@ -1,6 +1,6 @@
 // Основной объект приложения - УЛУЧШЕННАЯ ВЕРСИЯ
 const TimeSheetApp = {
-    // Система отметок
+    // Система отметок (без изменений)
     marks: {
         'Я': { code: 'Я', name: 'Явка', hours: 8, color: '#059669', bgColor: '#ecfdf5' },
         'Н': { code: 'Н', name: 'Невыход', hours: 0, color: '#6b7280', bgColor: '#f9fafb' },
@@ -23,7 +23,7 @@ const TimeSheetApp = {
         selectedEmployees: new Set(),
         isDataChanged: false,
         lastSaveTime: null,
-        history: [],           // История изменений для undo/redo
+        history: [],
         historyIndex: -1,
         maxHistorySize: 50
     },
@@ -41,15 +41,21 @@ const TimeSheetApp = {
             this.generateSampleData();
         }
         
-        this.initializeMonthData(); // ИНИЦИАЛИЗАЦИЯ ДАННЫХ ДЛЯ ТЕКУЩЕГО МЕСЯЦА
+        this.initializeMonthData();
         this.generateTable();
         this.updateAnalytics();
         this.updateUI();
         this.startAutoSave();
         this.updateCurrentTime();
         setInterval(() => this.updateCurrentTime(), 1000);
+
+        this.startAutoBackup();
+        setTimeout(() => this.fixAllButtonsGlobally(), 2000);
         
         console.log('✅ Приложение готово к работе');
+
+        
+
     },
     
     // Установка текущей даты
@@ -87,6 +93,664 @@ const TimeSheetApp = {
             }
         });
     },
+
+     // Генерация таблицы
+    generateTable: function() {
+        console.log('📊 Генерация таблицы...');
+        this.generateDayHeaders();
+        this.generateEmployeesRows();
+        this.updateMonthHeader();
+        this.attachCellEventListeners();
+        this.fixTableZIndex(); // ФИКС ДЛЯ Z-INDEX
+    },
+    
+    // ФИКС ДЛЯ Z-INDEX - чтобы заголовки не накладывались
+    fixTableZIndex: function() {
+        const table = document.querySelector('.time-table');
+        if (!table) return;
+        
+        // Заголовки дней
+        table.querySelectorAll('thead th').forEach(th => {
+            th.style.zIndex = '20';
+            th.style.position = 'sticky';
+            th.style.top = '0';
+            th.style.background = '#f8f9fa';
+        });
+        
+        // Фиксированные колонки
+        table.querySelectorAll('th:nth-child(-n+6)').forEach(th => {
+            th.style.zIndex = '30';
+        });
+        
+        table.querySelectorAll('td:nth-child(-n+6)').forEach(td => {
+            td.style.zIndex = '10';
+        });
+    },
+    
+    // Генерация заголовков дней
+    generateDayHeaders: function() {
+        const dayNumbersRow = document.querySelector('.day-numbers');
+        dayNumbersRow.innerHTML = '';
+        
+        const daysHeader = document.querySelector('.days-header');
+        daysHeader.colSpan = this.data.daysInMonth;
+        daysHeader.textContent = `Дни месяца (${this.data.daysInMonth} дней)`;
+        
+        const today = new Date();
+        
+        for (let day = 1; day <= this.data.daysInMonth; day++) {
+            const th = document.createElement('th');
+            th.textContent = day;
+            
+            const dayDate = new Date(this.data.currentYear, this.data.currentMonth, day);
+            const dayOfWeek = dayDate.getDay();
+            
+            // Выходные
+            if (dayOfWeek === 0 || dayOfWeek === 6) {
+                th.classList.add('weekend');
+                th.title = dayOfWeek === 0 ? 'Воскресенье' : 'Суббота';
+            }
+            
+            // Сегодняшний день
+            const isToday = 
+                this.data.currentYear === today.getFullYear() &&
+                this.data.currentMonth === today.getMonth() &&
+                day === today.getDate();
+            
+            if (isToday) {
+                th.classList.add('today');
+                th.innerHTML = `${day}<br><small>Сегодня</small>`;
+            }
+            
+            dayNumbersRow.appendChild(th);
+        }
+    },
+    
+    // Генерация строк сотрудников
+    generateEmployeesRows: function() {
+        const tbody = document.getElementById('employees-tbody');
+        tbody.innerHTML = '';
+        
+        if (this.data.employees.length === 0) {
+            const emptyRow = document.createElement('tr');
+            const emptyCell = document.createElement('td');
+            emptyCell.colSpan = 38;
+            emptyCell.textContent = 'Нет данных о сотрудниках';
+            emptyCell.style.textAlign = 'center';
+            emptyCell.style.padding = '2rem';
+            emptyRow.appendChild(emptyCell);
+            tbody.appendChild(emptyRow);
+            return;
+        }
+        
+        const monthKey = this.getMonthKey();
+        const today = new Date();
+        
+        let visibleCount = 0;
+        
+        this.data.employees.forEach((employee, index) => {
+            if (employee.hidden) return;
+            
+            visibleCount++;
+            
+            const tr = document.createElement('tr');
+            tr.dataset.employeeId = employee.id;
+            
+            // Чекбокс выбора
+            const tdCheckbox = document.createElement('td');
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.className = 'employee-checkbox';
+            checkbox.dataset.employeeId = employee.id;
+            checkbox.addEventListener('change', (e) => this.toggleEmployeeSelection(employee.id, e.target.checked));
+            checkbox.checked = this.data.selectedEmployees.has(employee.id);
+            tdCheckbox.appendChild(checkbox);
+            tr.appendChild(tdCheckbox);
+            
+            // Порядковый номер
+            const tdNum = document.createElement('td');
+            tdNum.textContent = visibleCount;
+            tr.appendChild(tdNum);
+            
+            // ФИО
+            const tdName = document.createElement('td');
+            tdName.textContent = employee.fullName;
+            tr.appendChild(tdName);
+            
+            // Отдел
+            const tdDept = document.createElement('td');
+            tdDept.textContent = employee.department;
+            tr.appendChild(tdDept);
+            
+            // Должность
+            const tdPos = document.createElement('td');
+            tdPos.textContent = employee.position;
+            tr.appendChild(tdPos);
+            
+            // Табельный номер
+            const tdId = document.createElement('td');
+            tdId.textContent = employee.employeeId;
+            tr.appendChild(tdId);
+            
+            // Ячейки дней с отметками
+            let chartData = [];
+            let totalHours = 0;
+            let daysWithData = 0;
+            
+            // Убедимся, что данные для месяца существуют
+            if (!employee.hours[monthKey]) {
+                employee.hours[monthKey] = {};
+                for (let day = 1; day <= this.data.daysInMonth; day++) {
+                    employee.hours[monthKey][day] = {
+                        mark: '',
+                        hours: 0,
+                        createdAt: new Date().toISOString()
+                    };
+                }
+            }
+            
+            for (let day = 1; day <= this.data.daysInMonth; day++) {
+                const td = document.createElement('td');
+                td.classList.add('mark-cell');
+                td.dataset.day = day;
+                td.dataset.employeeId = employee.id;
+                
+                // Получаем данные для дня
+                const dayData = employee.hours[monthKey][day] || { mark: '', hours: 0 };
+                const markCode = dayData.mark || '';
+                const hours = dayData.hours || 0;
+                
+                // Добавляем в общие расчеты
+                totalHours += hours;
+                if (hours > 0) {
+                    daysWithData++;
+                }
+                
+                // Устанавливаем содержимое
+                if (markCode && this.marks[markCode]) {
+                    const mark = this.marks[markCode];
+                    td.textContent = markCode;
+                    td.style.backgroundColor = mark.bgColor;
+                    td.style.color = mark.color;
+                    td.style.fontWeight = 'bold';
+                    
+                    // Добавляем подсказку
+                    const tooltip = document.createElement('div');
+                    tooltip.className = 'mark-tooltip';
+                    tooltip.textContent = `${mark.name} (${hours}ч)`;
+                    td.appendChild(tooltip);
+                } else if (hours > 0) {
+                    td.textContent = Number.isInteger(hours) ? hours : hours.toFixed(1);
+                    td.style.color = '#1f2937';
+                    td.style.fontWeight = '500';
+                }
+                
+                // Подсветка сегодняшнего дня
+                const isToday = 
+                    this.data.currentYear === today.getFullYear() &&
+                    this.data.currentMonth === today.getMonth() &&
+                    day === today.getDate();
+                
+                if (isToday) {
+                    td.classList.add('today');
+                }
+                
+                // Выходные
+                const dayOfWeek = new Date(this.data.currentYear, this.data.currentMonth, day).getDay();
+                if (dayOfWeek === 0 || dayOfWeek === 6) {
+                    td.classList.add('weekend');
+                }
+                
+                // Данные для графика
+                chartData.push({
+                    day: day,
+                    hours: hours,
+                    hasData: hours > 0
+                });
+                
+                // Обработчик клика
+                td.addEventListener('dblclick', (e) => {
+                    e.stopPropagation();
+                    this.showMarkModal(employee.id, day);
+                });
+                
+                tr.appendChild(td);
+            }
+            
+            // Мини-график - ТОЛЬКО для дней с данными
+            const tdChart = document.createElement('td');
+            tdChart.className = 'chart-cell';
+            
+            const chart = document.createElement('div');
+            chart.className = 'mini-chart';
+            
+            // Вычисляем средние часы
+            const averageHours = daysWithData > 0 ? (totalHours / daysWithData).toFixed(1) : '0';
+            const averageSpan = document.createElement('div');
+            averageSpan.className = 'chart-average';
+            averageSpan.textContent = averageHours;
+            averageSpan.title = `Среднее: ${averageHours}ч/день`;
+            averageSpan.style.cssText = `
+                position: absolute;
+                top: 2px;
+                left: 2px;
+                font-size: 0.7rem;
+                color: var(--color-gray-600);
+                font-weight: 600;
+                background: rgba(255, 255, 255, 0.8);
+                padding: 1px 3px;
+                border-radius: 2px;
+                z-index: 1;
+            `;
+            chart.appendChild(averageSpan);
+            
+            // Создаем график только для дней с данными
+            const daysWithHours = chartData.filter(item => item.hours > 0);
+            
+            if (daysWithHours.length > 0) {
+                const maxHours = Math.max(...daysWithHours.map(item => item.hours), 1);
+                
+                // Создаем 31 колонку (для января)
+                for (let day = 1; day <= this.data.daysInMonth; day++) {
+                    const barContainer = document.createElement('div');
+                    barContainer.className = 'bar-container';
+                    barContainer.style.cssText = `
+                        flex: 1;
+                        display: flex;
+                        flex-direction: column;
+                        align-items: center;
+                        justify-content: flex-end;
+                        height: 100%;
+                        position: relative;
+                    `;
+                    
+                    const dayData = chartData[day - 1];
+                    
+                    if (dayData.hours > 0) {
+                        const barHeight = (dayData.hours / maxHours * 25);
+                        const bar = document.createElement('div');
+                        bar.className = 'chart-bar';
+                        bar.style.height = barHeight + 'px';
+                        bar.title = `${day} день: ${dayData.hours}ч`;
+                        
+                        // Градиент в зависимости от количества часов
+                        if (dayData.hours >= 8) {
+                            bar.style.background = 'linear-gradient(to top, #059669, #10b981)';
+                        } else if (dayData.hours >= 4) {
+                            bar.style.background = 'linear-gradient(to top, #3b82f6, #60a5fa)';
+                        } else {
+                            bar.style.background = 'linear-gradient(to top, #f59e0b, #fbbf24)';
+                        }
+                        
+                        barContainer.appendChild(bar);
+                        
+                        // Подпись дня (только для дней с данными)
+                        const dayLabel = document.createElement('div');
+                        dayLabel.className = 'bar-day-label';
+                        dayLabel.textContent = day;
+                        dayLabel.style.cssText = `
+                            font-size: 0.6rem;
+                            color: var(--color-gray-500);
+                            margin-top: 2px;
+                        `;
+                        barContainer.appendChild(dayLabel);
+                    } else {
+                        // Для дней без данных - пустая колонка
+                        const emptyBar = document.createElement('div');
+                        emptyBar.className = 'chart-bar-empty';
+                        emptyBar.style.cssText = `
+                            height: 1px;
+                            width: 100%;
+                            background-color: var(--color-gray-300);
+                            opacity: 0.3;
+                        `;
+                        barContainer.appendChild(emptyBar);
+                    }
+                    
+                    chart.appendChild(barContainer);
+                }
+            } else {
+                // Если нет данных, показываем сообщение
+                const noData = document.createElement('div');
+                noData.className = 'no-chart-data';
+                noData.textContent = 'нет данных';
+                noData.style.cssText = `
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    height: 100%;
+                    width: 100%;
+                    font-size: 0.75rem;
+                    color: var(--color-gray-500);
+                    font-style: italic;
+                `;
+                chart.appendChild(noData);
+            }
+            
+            tdChart.appendChild(chart);
+            tr.appendChild(tdChart);
+            
+            // Подсветка выбранных строк
+            if (this.data.selectedEmployees.has(employee.id)) {
+                tr.classList.add('selected');
+            }
+            
+            tbody.appendChild(tr);
+        });
+        
+        document.getElementById('total-employees').textContent = visibleCount;
+    },
+    
+    // ПАВЕЛ АНАЛИТИКИ - ИСПРАВЛЕННЫЙ РАСЧЕТ
+    updateAnalytics: function() {
+        let totalHoursAll = 0;
+        let totalDaysAll = 0;
+        let presentCount = 0;
+        let absentCount = 0;
+        let overtimeTotal = 0;
+        let activeEmployees = 0;
+        
+        const monthKey = this.getMonthKey();
+        const today = new Date();
+        const currentDay = today.getDate();
+        const currentMonth = today.getMonth();
+        const currentYear = today.getFullYear();
+        
+        // Подсчет только для видимых сотрудников
+        const visibleEmployees = this.data.employees.filter(e => !e.hidden);
+        
+        visibleEmployees.forEach(employee => {
+            let employeeHours = 0;
+            let employeeDays = 0;
+            let employeePresentToday = false;
+            let employeeWorkedDays = 0;
+            
+            if (employee.hours && employee.hours[monthKey]) {
+                for (let day = 1; day <= this.data.daysInMonth; day++) {
+                    const dayData = employee.hours[monthKey][day] || { mark: '', hours: 0 };
+                    const hours = dayData.hours || 0;
+                    
+                    // Считаем только прошедшие дни
+                    const dayDate = new Date(this.data.currentYear, this.data.currentMonth, day);
+                    const isPastDay = dayDate < today;
+                    
+                    if (hours > 0 && isPastDay) {
+                        employeeHours += hours;
+                        employeeDays++;
+                        employeeWorkedDays++;
+                        
+                        // Считаем переработку (больше 8 часов)
+                        if (hours > 8) {
+                            overtimeTotal += (hours - 8);
+                        }
+                    }
+                    
+                    // Проверяем сегодняшний день
+                    if (this.data.currentYear === currentYear &&
+                        this.data.currentMonth === currentMonth &&
+                        day === currentDay) {
+                        
+                        const dayOfWeek = new Date(currentYear, currentMonth, day).getDay();
+                        const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+                        
+                        // Считаем явку только для рабочих дней
+                        if (!isWeekend) {
+                            if (hours > 0) {
+                                employeePresentToday = true;
+                            }
+                        }
+                    }
+                }
+            }
+            
+            // Добавляем в общие расчеты
+            totalHoursAll += employeeHours;
+            totalDaysAll += employeeWorkedDays;
+            
+            if (employeeDays > 0) {
+                activeEmployees++;
+            }
+            
+            // Проверка на присутствие сегодня
+            if (employeePresentToday) {
+                presentCount++;
+            }
+        });
+        
+        // Рассчитываем показатели
+        const avgHours = totalDaysAll > 0 ? (totalHoursAll / totalDaysAll).toFixed(1) : '0';
+        
+        // Посещаемость: отношение сотрудников, которые сегодня работали, к общему числу
+        const totalVisibleCount = visibleEmployees.length;
+        const attendanceRate = totalVisibleCount > 0 ? 
+            Math.round((presentCount / totalVisibleCount) * 100) : 0;
+        
+        // Пропуски: сотрудники, которые сегодня не работали (только рабочие дни)
+        const dayOfWeek = today.getDay();
+        const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+        const isSameMonth = this.data.currentYear === currentYear && 
+                           this.data.currentMonth === currentMonth;
+        
+        let actualAbsentCount = 0;
+        
+        if (isSameMonth && !isWeekend) {
+            actualAbsentCount = totalVisibleCount - presentCount;
+        }
+        
+        // Обновляем панель
+        document.getElementById('avg-hours').textContent = avgHours;
+        document.getElementById('attendance-rate').textContent = attendanceRate + '%';
+        document.getElementById('absent-count').textContent = actualAbsentCount;
+        document.getElementById('overtime-hours').textContent = overtimeTotal.toFixed(1);
+        document.getElementById('active-employees').textContent = activeEmployees;
+    },
+    
+    // Обновление строки сотрудника
+    updateEmployeeRow: function(employeeId) {
+        const row = document.querySelector(`tr[data-employee-id="${employeeId}"]`);
+        if (!row) return;
+        
+        const employee = this.data.employees.find(emp => emp.id == employeeId);
+        if (!employee) return;
+        
+        const monthKey = this.getMonthKey();
+        const today = new Date();
+        let chartData = [];
+        let totalHours = 0;
+        let daysWithData = 0;
+        
+        // Убедимся, что данные для месяца существуют
+        if (!employee.hours[monthKey]) {
+            employee.hours[monthKey] = {};
+            for (let d = 1; d <= this.data.daysInMonth; d++) {
+                employee.hours[monthKey][d] = {
+                    mark: '',
+                    hours: 0,
+                    createdAt: new Date().toISOString()
+                };
+            }
+        }
+        
+        // Обновляем ячейки дней
+        for (let day = 1; day <= this.data.daysInMonth; day++) {
+            const cell = row.querySelector(`td[data-day="${day}"]`);
+            if (!cell) continue;
+            
+            // Получаем данные
+            const dayData = employee.hours[monthKey][day] || { mark: '', hours: 0 };
+            const markCode = dayData.mark || '';
+            const hours = dayData.hours || 0;
+            
+            // Добавляем в общие расчеты
+            totalHours += hours;
+            if (hours > 0) {
+                daysWithData++;
+            }
+            
+            // Очищаем ячейку
+            cell.textContent = '';
+            cell.style.backgroundColor = '';
+            cell.style.color = '';
+            cell.style.fontWeight = '';
+            
+            // Удаляем старые подсказки
+            const oldTooltip = cell.querySelector('.mark-tooltip');
+            if (oldTooltip) oldTooltip.remove();
+            
+            // Заполняем новыми данными
+            if (markCode && this.marks[markCode]) {
+                const mark = this.marks[markCode];
+                cell.textContent = markCode;
+                cell.style.backgroundColor = mark.bgColor;
+                cell.style.color = mark.color;
+                cell.style.fontWeight = 'bold';
+                
+                // Новая подсказка
+                const tooltip = document.createElement('div');
+                tooltip.className = 'mark-tooltip';
+                tooltip.textContent = `${mark.name} (${hours}ч)`;
+                cell.appendChild(tooltip);
+            } else if (hours > 0) {
+                cell.textContent = Number.isInteger(hours) ? hours : hours.toFixed(1);
+                cell.style.color = '#1f2937';
+                cell.style.fontWeight = '500';
+            }
+            
+            // Обновляем классы
+            cell.classList.remove('today', 'weekend');
+            
+            const isToday = 
+                this.data.currentYear === today.getFullYear() &&
+                this.data.currentMonth === today.getMonth() &&
+                day === today.getDate();
+            
+            if (isToday) {
+                cell.classList.add('today');
+            }
+            
+            const dayOfWeek = new Date(this.data.currentYear, this.data.currentMonth, day).getDay();
+            if (dayOfWeek === 0 || dayOfWeek === 6) {
+                cell.classList.add('weekend');
+            }
+            
+            chartData.push({
+                day: day,
+                hours: hours,
+                hasData: hours > 0
+            });
+        }
+        
+        // Обновляем мини-график
+        const chartCell = row.querySelector('.chart-cell');
+        if (chartCell) {
+            chartCell.innerHTML = '';
+            
+            const chart = document.createElement('div');
+            chart.className = 'mini-chart';
+            
+            // Вычисляем средние часы
+            const averageHours = daysWithData > 0 ? (totalHours / daysWithData).toFixed(1) : '0';
+            const averageSpan = document.createElement('div');
+            averageSpan.className = 'chart-average';
+            averageSpan.textContent = averageHours;
+            averageSpan.title = `Среднее: ${averageHours}ч/день`;
+            averageSpan.style.cssText = `
+                position: absolute;
+                top: 2px;
+                left: 2px;
+                font-size: 0.7rem;
+                color: var(--color-gray-600);
+                font-weight: 600;
+                background: rgba(255, 255, 255, 0.8);
+                padding: 1px 3px;
+                border-radius: 2px;
+                z-index: 1;
+            `;
+            chart.appendChild(averageSpan);
+            
+            // Создаем график
+            const daysWithHours = chartData.filter(item => item.hours > 0);
+            
+            if (daysWithHours.length > 0) {
+                const maxHours = Math.max(...daysWithHours.map(item => item.hours), 1);
+                
+                for (let day = 1; day <= this.data.daysInMonth; day++) {
+                    const barContainer = document.createElement('div');
+                    barContainer.className = 'bar-container';
+                    barContainer.style.cssText = `
+                        flex: 1;
+                        display: flex;
+                        flex-direction: column;
+                        align-items: center;
+                        justify-content: flex-end;
+                        height: 100%;
+                        position: relative;
+                    `;
+                    
+                    const dayData = chartData[day - 1];
+                    
+                    if (dayData.hours > 0) {
+                        const barHeight = (dayData.hours / maxHours * 25);
+                        const bar = document.createElement('div');
+                        bar.className = 'chart-bar';
+                        bar.style.height = barHeight + 'px';
+                        bar.title = `${day} день: ${dayData.hours}ч`;
+                        
+                        if (dayData.hours >= 8) {
+                            bar.style.background = 'linear-gradient(to top, #059669, #10b981)';
+                        } else if (dayData.hours >= 4) {
+                            bar.style.background = 'linear-gradient(to top, #3b82f6, #60a5fa)';
+                        } else {
+                            bar.style.background = 'linear-gradient(to top, #f59e0b, #fbbf24)';
+                        }
+                        
+                        barContainer.appendChild(bar);
+                        
+                        const dayLabel = document.createElement('div');
+                        dayLabel.className = 'bar-day-label';
+                        dayLabel.textContent = day;
+                        dayLabel.style.cssText = `
+                            font-size: 0.6rem;
+                            color: var(--color-gray-500);
+                            margin-top: 2px;
+                        `;
+                        barContainer.appendChild(dayLabel);
+                    } else {
+                        const emptyBar = document.createElement('div');
+                        emptyBar.className = 'chart-bar-empty';
+                        emptyBar.style.cssText = `
+                            height: 1px;
+                            width: 100%;
+                            background-color: var(--color-gray-300);
+                            opacity: 0.3;
+                        `;
+                        barContainer.appendChild(emptyBar);
+                    }
+                    
+                    chart.appendChild(barContainer);
+                }
+            } else {
+                const noData = document.createElement('div');
+                noData.className = 'no-chart-data';
+                noData.textContent = 'нет данных';
+                noData.style.cssText = `
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    height: 100%;
+                    width: 100%;
+                    font-size: 0.75rem;
+                    color: var(--color-gray-500);
+                    font-style: italic;
+                `;
+                chart.appendChild(noData);
+            }
+            
+            chartCell.appendChild(chart);
+        }
+        
+        this.updateAnalytics();
+    },
     
     // Инициализация обработчиков событий
     initEventListeners: function() {
@@ -109,6 +773,10 @@ const TimeSheetApp = {
         document.getElementById('templates-btn').addEventListener('click', () => this.showTemplatesModal());
         document.getElementById('group-operations-btn').addEventListener('click', () => this.showGroupOperationsModal());
         document.getElementById('planning-btn').addEventListener('click', () => this.showPlanningModal());
+
+        document.getElementById('backup-btn').addEventListener('click', () => {
+            TimeSheetApp.exportBackup();
+        });
         
         // Поиск - УЛУЧШЕННЫЙ с debounce
         let searchTimeout;
@@ -247,83 +915,109 @@ const TimeSheetApp = {
     
     // Генерация тестовых данных - ИСПРАВЛЕННЫЙ
     generateSampleData: function() {
-        const departments = ['ИТ', 'Бухгалтерия', 'Отдел продаж', 'Производство', 'Логистика', 'Маркетинг', 'Кадры'];
-        const positions = ['Разработчик', 'Бухгалтер', 'Менеджер', 'Инженер', 'Дизайнер', 'Аналитик', 'Тестировщик', 'Директор', 'Секретарь'];
-        const names = [
-            'Иванов Иван Иванович', 'Петрова Анна Сергеевна', 'Сидоров Владимир Васильевич', 
-            'Кузнецова Ольга Петровна', 'Смирнов Дмитрий Алексеевич', 'Васильева Екатерина Константиновна',
-            'Попов Михаил Сергеевич', 'Лебедева Татьяна Игоревна', 'Козлов Алексей Владимирович',
-            'Новикова Светлана Петровна', 'Федоров Игорь Леонидович', 'Морозова Надежда Дмитриевна',
-            'Волков Павел Михайлович', 'Алексеева Людмила Николаевна', 'Семенов Роман Олегович',
-            'Егорова Мария Викторовна', 'Павлов Кирилл Иванович', 'Ковалева Анна Александровна',
-            'Орлов Денис Сергеевич', 'Андреева Татьяна Константиновна', 'Макаров Виктор Петрович',
-            'Никитина Ольга Владимировна', 'Захаров Илья Николаевич', 'Зайцева Елена Михайловна',
-            'Соловьев Петр Анатольевич'
-        ];
+    console.log('📝 Генерация КОРРЕКТНЫХ тестовых данных...');
+    
+    const departments = ['ИТ', 'Бухгалтерия', 'Отдел продаж', 'Производство', 'Логистика', 'Маркетинг', 'Кадры'];
+    const positions = ['Разработчик', 'Бухгалтер', 'Менеджер', 'Инженер', 'Дизайнер', 'Аналитик', 'Тестировщик', 'Директор', 'Секретарь'];
+    const names = [
+        'Иванов Иван Иванович', 'Петрова Анна Сергеевна', 'Сидоров Владимир Васильевич', 
+        'Кузнецова Ольга Петровна', 'Смирнов Дмитрий Алексеевич', 'Васильева Екатерина Константиновна',
+        'Попов Михаил Сергеевич', 'Лебедева Татьяна Игоревна', 'Козлов Алексей Владимирович',
+        'Новикова Светлана Петровна', 'Федоров Игорь Леонидович', 'Морозова Надежда Дмитриевна',
+        'Волков Павел Михайлович', 'Алексеева Людмила Николаевна', 'Семенов Роман Олегович',
+        'Егорова Мария Викторовна', 'Павлов Кирилл Иванович', 'Ковалева Анна Александровна',
+        'Орлов Денис Сергеевич', 'Андреева Татьяна Константиновна', 'Макаров Виктор Петрович',
+        'Никитина Ольга Владимировна', 'Захаров Илья Николаевич', 'Зайцева Елена Михайловна',
+        'Соловьев Петр Анатольевич'
+    ];
+    
+    this.data.employees = [];
+    
+    const today = new Date();
+    const currentYear = today.getFullYear();
+    const currentMonth = today.getMonth();
+    const currentDay = today.getDate();
+    
+    for (let i = 0; i < 25; i++) {
+        const employee = {
+            id: Date.now() + i,
+            fullName: names[i],
+            department: departments[Math.floor(Math.random() * departments.length)],
+            position: positions[Math.floor(Math.random() * positions.length)],
+            employeeId: 1000 + i,
+            hours: {},
+            note: '',
+            defaultHours: 8,
+            createdAt: new Date().toISOString(),
+            hidden: false
+        };
         
-        this.data.employees = [];
+        // Инициализируем часы для текущего месяца
+        const monthKey = this.getMonthKey();
+        employee.hours[monthKey] = {};
         
-        for (let i = 0; i < 25; i++) {
-            const employee = {
-                id: Date.now() + i,
-                fullName: names[i],
-                department: departments[Math.floor(Math.random() * departments.length)],
-                position: positions[Math.floor(Math.random() * positions.length)],
-                employeeId: 1000 + i,
-                hours: {},
-                note: '',
-                defaultHours: 8,
-                createdAt: new Date().toISOString(),
-                hidden: false
-            };
+        // Заполняем данные ТОЛЬКО для ПРОШЕДШИХ дней текущего месяца
+        for (let day = 1; day <= this.data.daysInMonth; day++) {
+            const dayDate = new Date(this.data.currentYear, this.data.currentMonth, day);
+            const dayOfWeek = dayDate.getDay();
+            const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
             
-            // Инициализируем часы для текущего месяца
-            const monthKey = this.getMonthKey();
-            employee.hours[monthKey] = {};
+            // Проверяем, что день уже прошел (только для текущего месяца)
+            const isPastDay = (this.data.currentYear === currentYear && 
+                              this.data.currentMonth === currentMonth && 
+                              day < currentDay) ||
+                             (this.data.currentYear < currentYear) ||
+                             (this.data.currentYear === currentYear && this.data.currentMonth < currentMonth);
             
-            // Заполняем данные для прошедших дней текущего месяца
-            const today = new Date();
-            
-            for (let day = 1; day <= this.data.daysInMonth; day++) {
-                const dayDate = new Date(this.data.currentYear, this.data.currentMonth, day);
-                
-                if (dayDate < today) {
-                    const dayOfWeek = dayDate.getDay();
-                    if (dayOfWeek !== 0 && dayOfWeek !== 6) {
-                        // Рабочие дни - с вероятностью 90% заполняем 8 часов
+            if (isPastDay) {
+                if (!isWeekend) {
+                    // РАБОЧИЙ ДЕНЬ
+                    const worksToday = Math.random() > 0.1; // 90% работают
+                    
+                    if (worksToday) {
+                        // Работает - ставим 8 часов и отметку "Я"
                         employee.hours[monthKey][day] = {
-                            mark: Math.random() > 0.1 ? 'Я' : '',
-                            hours: Math.random() > 0.1 ? 8 : 0,
+                            mark: 'Я',
+                            hours: 8,
                             autoGenerated: true,
                             createdAt: new Date().toISOString()
                         };
                     } else {
-                        // Выходные - с вероятностью 15% заполняем 4 часа
+                        // Не работает в рабочий день - это ПРОПУСК
                         employee.hours[monthKey][day] = {
-                            mark: 'В',
-                            hours: Math.random() > 0.85 ? 4 : 0,
+                            mark: '', // НИКАКОЙ отметки - это пропуск!
+                            hours: 0,
                             autoGenerated: true,
                             createdAt: new Date().toISOString()
                         };
                     }
                 } else {
-                    // Будущие дни остаются пустыми
+                    // ВЫХОДНОЙ ДЕНЬ (суббота/воскресенье)
                     employee.hours[monthKey][day] = {
-                        mark: '',
-                        hours: 0,
+                        mark: 'В', // Выходной
+                        hours: 0,  // Всегда 0 часов в выходной!
+                        autoGenerated: true,
                         createdAt: new Date().toISOString()
                     };
                 }
+            } else {
+                // БУДУЩИЕ ДНИ - оставляем пустыми
+                employee.hours[monthKey][day] = {
+                    mark: '',
+                    hours: 0,
+                    createdAt: new Date().toISOString()
+                };
             }
-            
-            this.data.employees.push(employee);
         }
         
-        this.markDataChanged();
-        console.log(`✅ Сгенерировано ${this.data.employees.length} тестовых сотрудников`);
-    },
+        this.data.employees.push(employee);
+    }
     
-    // Генерация строк сотрудников - ИСПРАВЛЕННЫЙ
+    this.markDataChanged();
+    console.log(`✅ Сгенерировано ${this.data.employees.length} КОРРЕКТНЫХ тестовых сотрудников`);
+},
+    
+    // Генерация строк сотрудников - ИСПРАВЛЕННЫЙ (с фиксом для графиков)
     generateEmployeesRows: function() {
         const tbody = document.getElementById('employees-tbody');
         tbody.innerHTML = '';
@@ -391,6 +1085,8 @@ const TimeSheetApp = {
             
             // Ячейки дней с отметками
             let chartData = [];
+            let totalHours = 0;
+            let daysWithData = 0;
             
             // УБЕДИТЕСЬ, ЧТО ДАННЫЕ ДЛЯ МЕСЯЦА СУЩЕСТВУЮТ
             if (!employee.hours[monthKey]) {
@@ -415,6 +1111,12 @@ const TimeSheetApp = {
                 const markCode = dayData.mark || '';
                 const hours = dayData.hours || 0;
                 
+                // Добавляем в общие расчеты
+                totalHours += hours;
+                if (hours > 0) {
+                    daysWithData++;
+                }
+                
                 // Устанавливаем содержимое
                 if (markCode && this.marks[markCode]) {
                     const mark = this.marks[markCode];
@@ -431,6 +1133,7 @@ const TimeSheetApp = {
                 } else if (hours > 0) {
                     td.textContent = Number.isInteger(hours) ? hours : hours.toFixed(1);
                     td.style.color = '#1f2937';
+                    td.style.fontWeight = '500';
                 }
                 
                 // Подсветка сегодняшнего дня
@@ -450,7 +1153,11 @@ const TimeSheetApp = {
                 }
                 
                 // Данные для графика
-                chartData.push(hours);
+                chartData.push({
+                    day: day,
+                    hours: hours,
+                    hasData: hours > 0
+                });
                 
                 // Обработчик клика
                 td.addEventListener('dblclick', (e) => {
@@ -461,22 +1168,112 @@ const TimeSheetApp = {
                 tr.appendChild(td);
             }
             
-            // Мини-график
+            // Мини-график - ИСПРАВЛЕННЫЙ
             const tdChart = document.createElement('td');
             tdChart.className = 'chart-cell';
             
             const chart = document.createElement('div');
             chart.className = 'mini-chart';
             
-            const maxValue = Math.max(...chartData, 1);
+            // Вычисляем средние часы для отображения в ячейке
+            const averageHours = daysWithData > 0 ? (totalHours / daysWithData).toFixed(1) : '0';
+            const averageSpan = document.createElement('div');
+            averageSpan.className = 'chart-average';
+            averageSpan.textContent = averageHours;
+            averageSpan.title = `Среднее: ${averageHours}ч/день`;
+            averageSpan.style.cssText = `
+                position: absolute;
+                top: 2px;
+                left: 2px;
+                font-size: 0.7rem;
+                color: var(--color-gray-600);
+                font-weight: 600;
+                background: rgba(255, 255, 255, 0.8);
+                padding: 1px 3px;
+                border-radius: 2px;
+                z-index: 1;
+            `;
+            chart.appendChild(averageSpan);
             
-            chartData.forEach(hours => {
-                const bar = document.createElement('div');
-                bar.className = 'chart-bar';
-                bar.style.height = (hours / maxValue * 25) + 'px';
-                bar.title = hours + 'ч';
-                chart.appendChild(bar);
-            });
+            // Фильтруем данные для графика (только дни с данными)
+            const daysWithHours = chartData.filter(item => item.hours > 0);
+            
+            if (daysWithHours.length > 0) {
+                const maxHours = Math.max(...daysWithHours.map(item => item.hours), 1);
+                
+                chartData.forEach(item => {
+                    const barContainer = document.createElement('div');
+                    barContainer.className = 'bar-container';
+                    barContainer.style.cssText = `
+                        flex: 1;
+                        display: flex;
+                        flex-direction: column;
+                        align-items: center;
+                        justify-content: flex-end;
+                        height: 100%;
+                        position: relative;
+                    `;
+                    
+                    if (item.hasData) {
+                        const barHeight = (item.hours / maxHours * 25);
+                        const bar = document.createElement('div');
+                        bar.className = 'chart-bar';
+                        bar.style.height = barHeight + 'px';
+                        bar.title = `${item.day} день: ${item.hours}ч`;
+                        
+                        // Градиент в зависимости от количества часов
+                        if (item.hours >= 8) {
+                            bar.style.background = 'linear-gradient(to top, #059669, #10b981)';
+                        } else if (item.hours >= 4) {
+                            bar.style.background = 'linear-gradient(to top, #3b82f6, #60a5fa)';
+                        } else {
+                            bar.style.background = 'linear-gradient(to top, #f59e0b, #fbbf24)';
+                        }
+                        
+                        barContainer.appendChild(bar);
+                        
+                        // Добавляем подсказку дня
+                        const dayLabel = document.createElement('div');
+                        dayLabel.className = 'bar-day-label';
+                        dayLabel.textContent = item.day;
+                        dayLabel.style.cssText = `
+                            font-size: 0.6rem;
+                            color: var(--color-gray-500);
+                            margin-top: 2px;
+                        `;
+                        barContainer.appendChild(dayLabel);
+                    } else {
+                        // Для дней без данных - тонкая линия
+                        const emptyBar = document.createElement('div');
+                        emptyBar.className = 'chart-bar-empty';
+                        emptyBar.style.cssText = `
+                            height: 1px;
+                            width: 100%;
+                            background-color: var(--color-gray-300);
+                            opacity: 0.3;
+                        `;
+                        barContainer.appendChild(emptyBar);
+                    }
+                    
+                    chart.appendChild(barContainer);
+                });
+            } else {
+                // Если нет данных, показываем сообщение
+                const noData = document.createElement('div');
+                noData.className = 'no-chart-data';
+                noData.textContent = 'нет данных';
+                noData.style.cssText = `
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    height: 100%;
+                    width: 100%;
+                    font-size: 0.75rem;
+                    color: var(--color-gray-500);
+                    font-style: italic;
+                `;
+                chart.appendChild(noData);
+            }
             
             tdChart.appendChild(chart);
             tr.appendChild(tdChart);
@@ -513,77 +1310,109 @@ const TimeSheetApp = {
         });
     },
     
-    // Панель анализа - ИСПРАВЛЕННЫЙ
     updateAnalytics: function() {
-        let totalHours = 0;
-        let totalDays = 0;
-        let presentCount = 0;
-        let absentCount = 0;
-        let overtimeTotal = 0;
-        let activeEmployees = 0;
+    const monthKey = this.getMonthKey();
+    const today = new Date();
+    const currentDay = today.getDate();
+    const currentMonth = today.getMonth();
+    const currentYear = today.getFullYear();
+    
+    // Подсчет только для видимых сотрудников
+    const visibleEmployees = this.data.employees.filter(e => !e.hidden);
+    if (visibleEmployees.length === 0) {
+        this.resetAnalytics();
+        return;
+    }
+    
+    let totalHoursAll = 0;
+    let totalWorkDaysAll = 0;
+    let presentDaysAll = 0;
+    let expectedWorkDaysAll = 0;
+    let absentCount = 0;
+    let overtimeTotal = 0;
+    let activeEmployees = 0;
+    
+    // Определяем рабочие дни в месяце (исключаем выходные)
+    const workDaysInMonth = this.calculateWorkDaysInMonth();
+    const daysPassed = Math.min(this.data.daysInMonth, 
+        (this.data.currentYear === currentYear && this.data.currentMonth === currentMonth) 
+            ? currentDay 
+            : this.data.daysInMonth);
+    
+    const workDaysPassed = this.calculateWorkDaysPassed(daysPassed);
+    
+    visibleEmployees.forEach(employee => {
+        if (!employee.hours || !employee.hours[monthKey]) {
+            // Сотрудник без данных за месяц
+            absentCount += workDaysPassed;
+            return;
+        }
         
-        const monthKey = this.getMonthKey();
-        const today = new Date();
-        const currentDay = today.getDate();
+        let employeeHours = 0;
+        let employeeWorkDays = 0;
+        let employeePresentDays = 0;
         
-        this.data.employees.forEach(employee => {
-            if (employee.hidden) return;
+        for (let day = 1; day <= daysPassed; day++) {
+            const dayData = employee.hours[monthKey][day] || { mark: '', hours: 0 };
+            const hours = dayData.hours || 0;
+            const mark = dayData.mark || '';
             
-            let employeeHours = 0;
-            let employeeDays = 0;
-            let hasWorkedToday = false;
+            const isWeekend = this.isWeekend(day);
             
-            if (employee.hours && employee.hours[monthKey]) {
-                for (let day = 1; day <= this.data.daysInMonth; day++) {
-                    const dayData = employee.hours[monthKey][day] || { mark: '', hours: 0 };
-                    const hours = dayData.hours || 0;
+            if (!isWeekend) { // Только рабочие дни
+                if (hours > 0) {
+                    employeeHours += hours;
+                    employeeWorkDays++;
+                    employeePresentDays++;
                     
-                    if (hours > 0) {
-                        employeeHours += hours;
-                        employeeDays++;
-                        totalHours += hours;
-                        totalDays++;
-                        
-                        if (this.data.currentYear === today.getFullYear() &&
-                            this.data.currentMonth === today.getMonth() &&
-                            day === currentDay) {
-                            hasWorkedToday = true;
-                        }
-                        
-                        // Считаем переработку (больше 8 часов)
-                        if (hours > 8) {
-                            overtimeTotal += (hours - 8);
-                        }
+                    // Считаем переработку (больше 8 часов)
+                    if (hours > 8) {
+                        overtimeTotal += (hours - 8);
                     }
+                } else {
+                    // Рабочий день, но сотрудник не работал
+                    absentCount++;
                 }
+            } else if (hours > 0) {
+                // Работа в выходной день
+                employeeHours += hours;
+                overtimeTotal += hours; // Вся работа в выходной - переработка
             }
-            
-            if (employeeDays > 0) {
-                activeEmployees++;
-            }
-            
-            // Проверка на присутствие сегодня
-            if (hasWorkedToday) {
-                presentCount++;
-            } else if (currentDay <= this.data.daysInMonth &&
-                      this.data.currentYear === today.getFullYear() &&
-                      this.data.currentMonth === today.getMonth()) {
-                absentCount++;
-            }
-        });
+        }
         
-        // Обновляем панель
-        const avgHours = totalDays > 0 ? (totalHours / totalDays).toFixed(1) : '0';
-        const totalVisibleEmployees = this.data.employees.filter(e => !e.hidden).length;
-        const attendanceRate = totalVisibleEmployees > 0 ? 
-            Math.round((presentCount / totalVisibleEmployees) * 100) : 0;
+        // Добавляем в общие расчеты
+        totalHoursAll += employeeHours;
+        totalWorkDaysAll += employeeWorkDays;
+        presentDaysAll += employeePresentDays;
+        expectedWorkDaysAll += workDaysPassed;
         
-        document.getElementById('avg-hours').textContent = avgHours;
-        document.getElementById('attendance-rate').textContent = attendanceRate + '%';
-        document.getElementById('absent-count').textContent = absentCount;
-        document.getElementById('overtime-hours').textContent = overtimeTotal.toFixed(1);
-        document.getElementById('active-employees').textContent = activeEmployees;
-    },
+        // Активный сотрудник - работал хотя бы в один день
+        if (employeePresentDays > 0) {
+            activeEmployees++;
+        }
+    });
+    
+    // Рассчитываем показатели
+    // 1. Средние часы/день (только по дням, когда сотрудники работали)
+    const avgHours = totalWorkDaysAll > 0 
+        ? (totalHoursAll / totalWorkDaysAll).toFixed(1) 
+        : '0';
+    
+    // 2. Посещаемость: процент отработанных дней от рабочих дней
+    const attendanceRate = expectedWorkDaysAll > 0 
+        ? Math.round((presentDaysAll / expectedWorkDaysAll) * 100) 
+        : 0;
+    
+    // 3. Пропуски: суммарно все рабочие дни, которые сотрудники не отработали
+    // (уже посчитано в цикле)
+    
+    // Обновляем панель
+    document.getElementById('avg-hours').textContent = avgHours;
+    document.getElementById('attendance-rate').textContent = attendanceRate + '%';
+    document.getElementById('absent-count').textContent = absentCount;
+    document.getElementById('overtime-hours').textContent = overtimeTotal.toFixed(1);
+    document.getElementById('active-employees').textContent = activeEmployees + '/' + visibleEmployees.length;
+},
     
     // Получение ключа месяца
     getMonthKey: function() {
@@ -691,7 +1520,7 @@ const TimeSheetApp = {
         this.showNotification('Отметка сохранена', 'success');
     },
     
-    // Обновление строки сотрудника
+    // Обновление строки сотрудника - ИСПРАВЛЕННЫЙ (с фиксом для графиков)
     updateEmployeeRow: function(employeeId) {
         const row = document.querySelector(`tr[data-employee-id="${employeeId}"]`);
         if (!row) return;
@@ -702,6 +1531,8 @@ const TimeSheetApp = {
         const monthKey = this.getMonthKey();
         const today = new Date();
         let chartData = [];
+        let totalHours = 0;
+        let daysWithData = 0;
         
         // Убедимся, что данные для месяца существуют
         if (!employee.hours[monthKey]) {
@@ -724,6 +1555,12 @@ const TimeSheetApp = {
             const dayData = employee.hours[monthKey][day] || { mark: '', hours: 0 };
             const markCode = dayData.mark || '';
             const hours = dayData.hours || 0;
+            
+            // Добавляем в общие расчеты
+            totalHours += hours;
+            if (hours > 0) {
+                daysWithData++;
+            }
             
             // Очищаем ячейку
             cell.textContent = '';
@@ -751,6 +1588,7 @@ const TimeSheetApp = {
             } else if (hours > 0) {
                 cell.textContent = Number.isInteger(hours) ? hours : hours.toFixed(1);
                 cell.style.color = '#1f2937';
+                cell.style.fontWeight = '500';
             }
             
             // Обновляем классы
@@ -770,10 +1608,14 @@ const TimeSheetApp = {
                 cell.classList.add('weekend');
             }
             
-            chartData.push(hours);
+            chartData.push({
+                day: day,
+                hours: hours,
+                hasData: hours > 0
+            });
         }
         
-        // Обновляем мини-график
+        // Обновляем мини-график - ИСПРАВЛЕННЫЙ
         const chartCell = row.querySelector('.chart-cell');
         if (chartCell) {
             chartCell.innerHTML = '';
@@ -781,15 +1623,105 @@ const TimeSheetApp = {
             const chart = document.createElement('div');
             chart.className = 'mini-chart';
             
-            const maxValue = Math.max(...chartData, 1);
+            // Вычисляем средние часы для отображения в ячейке
+            const averageHours = daysWithData > 0 ? (totalHours / daysWithData).toFixed(1) : '0';
+            const averageSpan = document.createElement('div');
+            averageSpan.className = 'chart-average';
+            averageSpan.textContent = averageHours;
+            averageSpan.title = `Среднее: ${averageHours}ч/день`;
+            averageSpan.style.cssText = `
+                position: absolute;
+                top: 2px;
+                left: 2px;
+                font-size: 0.7rem;
+                color: var(--color-gray-600);
+                font-weight: 600;
+                background: rgba(255, 255, 255, 0.8);
+                padding: 1px 3px;
+                border-radius: 2px;
+                z-index: 1;
+            `;
+            chart.appendChild(averageSpan);
             
-            chartData.forEach(hours => {
-                const bar = document.createElement('div');
-                bar.className = 'chart-bar';
-                bar.style.height = (hours / maxValue * 25) + 'px';
-                bar.title = hours + 'ч';
-                chart.appendChild(bar);
-            });
+            // Фильтруем данные для графика (только дни с данными)
+            const daysWithHours = chartData.filter(item => item.hours > 0);
+            
+            if (daysWithHours.length > 0) {
+                const maxHours = Math.max(...daysWithHours.map(item => item.hours), 1);
+                
+                chartData.forEach(item => {
+                    const barContainer = document.createElement('div');
+                    barContainer.className = 'bar-container';
+                    barContainer.style.cssText = `
+                        flex: 1;
+                        display: flex;
+                        flex-direction: column;
+                        align-items: center;
+                        justify-content: flex-end;
+                        height: 100%;
+                        position: relative;
+                    `;
+                    
+                    if (item.hasData) {
+                        const barHeight = (item.hours / maxHours * 25);
+                        const bar = document.createElement('div');
+                        bar.className = 'chart-bar';
+                        bar.style.height = barHeight + 'px';
+                        bar.title = `${item.day} день: ${item.hours}ч`;
+                        
+                        // Градиент в зависимости от количества часов
+                        if (item.hours >= 8) {
+                            bar.style.background = 'linear-gradient(to top, #059669, #10b981)';
+                        } else if (item.hours >= 4) {
+                            bar.style.background = 'linear-gradient(to top, #3b82f6, #60a5fa)';
+                        } else {
+                            bar.style.background = 'linear-gradient(to top, #f59e0b, #fbbf24)';
+                        }
+                        
+                        barContainer.appendChild(bar);
+                        
+                        // Добавляем подсказку дня
+                        const dayLabel = document.createElement('div');
+                        dayLabel.className = 'bar-day-label';
+                        dayLabel.textContent = item.day;
+                        dayLabel.style.cssText = `
+                            font-size: 0.6rem;
+                            color: var(--color-gray-500);
+                            margin-top: 2px;
+                        `;
+                        barContainer.appendChild(dayLabel);
+                    } else {
+                        // Для дней без данных - тонкая линия
+                        const emptyBar = document.createElement('div');
+                        emptyBar.className = 'chart-bar-empty';
+                        emptyBar.style.cssText = `
+                            height: 1px;
+                            width: 100%;
+                            background-color: var(--color-gray-300);
+                            opacity: 0.3;
+                        `;
+                        barContainer.appendChild(emptyBar);
+                    }
+                    
+                    chart.appendChild(barContainer);
+                });
+            } else {
+                // Если нет данных, показываем сообщение
+                const noData = document.createElement('div');
+                noData.className = 'no-chart-data';
+                noData.textContent = 'нет данных';
+                noData.style.cssText = `
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    height: 100%;
+                    width: 100%;
+                    font-size: 0.75rem;
+                    color: var(--color-gray-500);
+                    font-style: italic;
+                `;
+                chart.appendChild(noData);
+            }
             
             chartCell.appendChild(chart);
         }
@@ -1393,10 +2325,108 @@ const TimeSheetApp = {
     },
     
     // Работа с модальными окнами
-    showModal: function(modalId) {
-        document.getElementById(modalId).style.display = 'flex';
-        document.getElementById(modalId).classList.add('active');
-    },
+   showModal: function(modalId) {
+    document.getElementById(modalId).style.display = 'flex';
+    document.getElementById(modalId).classList.add('active');
+    
+    // ФИКС СТИЛЕЙ КНОПОК ПРИ ОТКРЫТИИ МОДАЛКИ
+    setTimeout(() => {
+        const modal = document.getElementById(modalId);
+        
+        // Находим все кнопки в этой модалке
+        const cancelBtns = modal.querySelectorAll('.close-modal');
+        const deleteBtns = modal.querySelectorAll('.btn-danger');
+        const primaryBtns = modal.querySelectorAll('.btn-primary');
+        const secondaryBtns = modal.querySelectorAll('.btn-secondary');
+        
+        // Стили для кнопок "Отмена"/"Закрыть"
+        cancelBtns.forEach(btn => {
+            btn.classList.add('btn', 'btn-secondary');
+            btn.style.cssText = `
+                background: #6b7280 !important;
+                color: white !important;
+                border: none !important;
+                padding: 10px 20px !important;
+                border-radius: 6px !important;
+                font-weight: 500 !important;
+                cursor: pointer !important;
+                display: inline-flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                gap: 8px !important;
+                transition: all 0.2s ease !important;
+                min-width: 100px !important;
+                font-size: 0.95rem !important;
+                margin: 0 5px !important;
+            `;
+        });
+        
+        // Стили для кнопок "Удалить"
+        deleteBtns.forEach(btn => {
+            btn.style.cssText = `
+                background: #dc2626 !important;
+                color: white !important;
+                border: none !important;
+                padding: 10px 20px !important;
+                border-radius: 6px !important;
+                font-weight: 500 !important;
+                cursor: pointer !important;
+                display: inline-flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                gap: 8px !important;
+                transition: all 0.2s ease !important;
+                min-width: 100px !important;
+                font-size: 0.95rem !important;
+                margin: 0 5px !important;
+            `;
+        });
+        
+        // Стили для кнопок "Сохранить"/"Применить"
+        primaryBtns.forEach(btn => {
+            btn.style.cssText = `
+                background: #4f46e5 !important;
+                color: white !important;
+                border: none !important;
+                padding: 10px 20px !important;
+                border-radius: 6px !important;
+                font-weight: 500 !important;
+                cursor: pointer !important;
+                display: inline-flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                gap: 8px !important;
+                transition: all 0.2s ease !important;
+                min-width: 100px !important;
+                font-size: 0.95rem !important;
+                margin: 0 5px !important;
+            `;
+        });
+        
+        // Стили для всех btn-secondary
+        secondaryBtns.forEach(btn => {
+            btn.style.cssText = `
+                background: #6b7280 !important;
+                color: white !important;
+                border: none !important;
+                padding: 10px 20px !important;
+                border-radius: 6px !important;
+                font-weight: 500 !important;
+                cursor: pointer !important;
+                display: inline-flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                gap: 8px !important;
+                transition: all 0.2s ease !important;
+                min-width: 100px !important;
+                font-size: 0.95rem !important;
+                margin: 0 5px !important;
+            `;
+        });
+        
+        console.log(`🎨 Исправлены стили кнопок в модалке ${modalId}`);
+    }, 100);
+},
     
     closeAllModals: function() {
         document.querySelectorAll('.modal').forEach(modal => {
@@ -2488,7 +3518,421 @@ const TimeSheetApp = {
             
             this.showNotification('Данные сброшены', 'success');
         }
+    },
+
+    // Расчет рабочих дней в месяце
+calculateWorkDaysInMonth: function() {
+    let workDays = 0;
+    
+    for (let day = 1; day <= this.data.daysInMonth; day++) {
+        if (!this.isWeekend(day)) {
+            workDays++;
+        }
     }
+    
+    return workDays;
+},
+
+// Расчет рабочих дней в прошедшей части месяца
+calculateWorkDaysPassed: function(daysPassed) {
+    let workDays = 0;
+    
+    for (let day = 1; day <= daysPassed; day++) {
+        if (!this.isWeekend(day)) {
+            workDays++;
+        }
+    }
+    
+    return workDays;
+},
+
+// Проверка, является ли день выходным
+isWeekend: function(day) {
+    const dayOfWeek = new Date(this.data.currentYear, this.data.currentMonth, day).getDay();
+    return dayOfWeek === 0 || dayOfWeek === 6; // 0 - воскресенье, 6 - суббота
+},
+
+// Сброс аналитики при отсутствии данных
+resetAnalytics: function() {
+    document.getElementById('avg-hours').textContent = '0';
+    document.getElementById('attendance-rate').textContent = '0%';
+    document.getElementById('absent-count').textContent = '0';
+    document.getElementById('overtime-hours').textContent = '0';
+    document.getElementById('active-employees').textContent = '0';
+},
+
+// Метод для экспорта бэкапа
+exportBackup: function() {
+    try {
+        const saveData = {
+            employees: this.data.employees,
+            lastSave: new Date().toISOString(),
+            appVersion: '3.1',
+            currentMonth: this.data.currentMonth,
+            currentYear: this.data.currentYear,
+            backupDate: new Date().toISOString()
+        };
+        
+        // Создаем JSON-файл
+        const dataStr = JSON.stringify(saveData, null, 2);
+        const dataBlob = new Blob([dataStr], { type: 'application/json' });
+        
+        // Создаем ссылку для скачивания
+        const downloadUrl = URL.createObjectURL(dataBlob);
+        const downloadLink = document.createElement('a');
+        downloadLink.href = downloadUrl;
+        downloadLink.download = `timesheet_backup_${new Date().toISOString().split('T')[0]}.json`;
+        
+        // Добавляем на страницу и кликаем
+        document.body.appendChild(downloadLink);
+        downloadLink.click();
+        document.body.removeChild(downloadLink);
+        
+        // Освобождаем память
+        setTimeout(() => URL.revokeObjectURL(downloadUrl), 100);
+        
+        this.showNotification('Бэкап создан и скачан', 'success');
+        console.log('💾 Бэкап экспортирован');
+        
+    } catch (error) {
+        console.error('Ошибка при создании бэкапа:', error);
+        this.showNotification('Ошибка при создании бэкапа', 'error');
+    }
+},
+
+// Метод для импорта бэкапа
+importBackup: function(file) {
+    const reader = new FileReader();
+    
+    reader.onload = (e) => {
+        try {
+            const backupData = JSON.parse(e.target.result);
+            
+            // Проверяем структуру данных
+            if (!backupData.employees || !Array.isArray(backupData.employees)) {
+                throw new Error('Неверный формат файла бэкапа');
+            }
+            
+            // Показываем окно подтверждения
+            if (confirm(`Восстановить бэкап от ${new Date(backupData.backupDate || backupData.lastSave).toLocaleString()}?\nБудет восстановлено ${backupData.employees.length} сотрудников.\nТекущие данные будут перезаписаны!`)) {
+                
+                // Сохраняем текущие данные в историю на всякий случай
+                this.saveToHistory('Перед восстановлением бэкапа');
+                
+                // Восстанавливаем данные
+                this.data.employees = backupData.employees;
+                
+                // Восстанавливаем месяц/год если есть
+                if (backupData.currentMonth !== undefined && backupData.currentYear !== undefined) {
+                    this.data.currentMonth = backupData.currentMonth;
+                    this.data.currentYear = backupData.currentYear;
+                    this.data.daysInMonth = new Date(
+                        this.data.currentYear, 
+                        this.data.currentMonth + 1, 
+                        0
+                    ).getDate();
+                }
+                
+                // Сохраняем в LocalStorage
+                localStorage.setItem('timesheet_data', JSON.stringify({
+                    employees: this.data.employees,
+                    lastSave: new Date().toISOString(),
+                    appVersion: '3.1',
+                    currentMonth: this.data.currentMonth,
+                    currentYear: this.data.currentYear
+                }));
+                
+                // Обновляем интерфейс
+                this.generateTable();
+                this.updateAnalytics();
+                this.updateUI();
+                
+                this.showNotification(`Бэкап восстановлен! ${backupData.employees.length} сотрудников загружено`, 'success');
+            }
+            
+        } catch (error) {
+            console.error('Ошибка при импорте бэкапа:', error);
+            this.showNotification('Ошибка при импорте файла. Проверьте формат.', 'error');
+        }
+    };
+    
+    reader.onerror = () => {
+        this.showNotification('Ошибка чтения файла', 'error');
+    };
+    
+    reader.readAsText(file);
+},
+
+// Метод для загрузки бэкапа через input
+loadBackupFile: function() {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json';
+    input.style.display = 'none';
+    
+    input.onchange = (e) => {
+        const file = e.target.files[0];
+        if (file) {
+            this.importBackup(file);
+        }
+    };
+    
+    document.body.appendChild(input);
+    input.click();
+    document.body.removeChild(input);
+},
+
+// Метод для управления бэкапами (показывает список бэкапов)
+showBackupManager: function() {
+    const modal = document.createElement('div');
+    modal.className = 'modal active';
+    modal.id = 'backup-modal';
+    modal.style.display = 'flex';
+    
+    // Получаем все бэкапы из LocalStorage
+    const backupKeys = [];
+    for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key.startsWith('timesheet_backup_')) {
+            backupKeys.push(key);
+        }
+    }
+    
+    modal.innerHTML = `
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Управление бэкапами</h3>
+                <button class="close-backup-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="backup-actions">
+                    <button class="btn btn-primary" id="create-backup-btn">
+                        <i class="fas fa-plus"></i> Создать новый бэкап
+                    </button>
+                    <button class="btn btn-secondary" id="load-backup-btn">
+                        <i class="fas fa-upload"></i> Загрузить бэкап из файла
+                    </button>
+                </div>
+                
+                ${backupKeys.length > 0 ? `
+                    <div class="backup-list">
+                        <h4>Сохраненные бэкапы:</h4>
+                        <div class="backup-items">
+                            ${backupKeys.map(key => {
+                                const data = JSON.parse(localStorage.getItem(key));
+                                const date = new Date(data.backupDate || data.lastSave).toLocaleString();
+                                return `
+                                    <div class="backup-item">
+                                        <div class="backup-info">
+                                            <strong>${date}</strong>
+                                            <span>${data.employees.length} сотрудников</span>
+                                        </div>
+                                        <div class="backup-actions">
+                                            <button class="btn-icon restore-backup" data-key="${key}" title="Восстановить">
+                                                <i class="fas fa-redo"></i>
+                                            </button>
+                                            <button class="btn-icon download-backup" data-key="${key}" title="Скачать">
+                                                <i class="fas fa-download"></i>
+                                            </button>
+                                            <button class="btn-icon delete-backup" data-key="${key}" title="Удалить">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                ` : '<p>Нет сохраненных бэкапов</p>'}
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary close-backup-modal">Закрыть</button>
+            </div>
+        </div>
+    `;
+    
+    document.body.appendChild(modal);
+    
+    // Обработчики событий
+    modal.querySelector('.close-backup-modal').addEventListener('click', () => {
+        modal.remove();
+    });
+    
+    modal.querySelector('#create-backup-btn').addEventListener('click', () => {
+        this.exportBackup();
+    });
+    
+    modal.querySelector('#load-backup-btn').addEventListener('click', () => {
+        this.loadBackupFile();
+    });
+    
+    // Обработчики для кнопок в списке
+    modal.querySelectorAll('.restore-backup').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            const key = e.target.closest('button').dataset.key;
+            const backupData = JSON.parse(localStorage.getItem(key));
+            
+            if (confirm(`Восстановить бэкап от ${new Date(backupData.backupDate || backupData.lastSave).toLocaleString()}?`)) {
+                this.importBackup(new Blob([JSON.stringify(backupData)], { type: 'application/json' }));
+                modal.remove();
+            }
+        });
+    });
+    
+    modal.querySelectorAll('.download-backup').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            const key = e.target.closest('button').dataset.key;
+            const backupData = localStorage.getItem(key);
+            const blob = new Blob([backupData], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${key}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+        });
+    });
+    
+    modal.querySelectorAll('.delete-backup').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            const key = e.target.closest('button').dataset.key;
+            if (confirm('Удалить этот бэкап?')) {
+                localStorage.removeItem(key);
+                e.target.closest('.backup-item').remove();
+            }
+        });
+    });
+    
+    // Закрытие по клику на фон
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) {
+            modal.remove();
+        }
+    });
+},
+
+// Добавьте этот метод ПЕРЕД последней фигурной скобкой объекта TimeSheetApp
+
+// Автоматическое создание бэкапов
+startAutoBackup: function() {
+    // Проверяем раз в час, нужно ли создать бэкап
+    setInterval(() => {
+        const today = new Date().toISOString().split('T')[0]; // Текущая дата в формате YYYY-MM-DD
+        const lastBackupDate = localStorage.getItem('lastAutoBackupDate');
+        
+        // Если сегодня еще не создавали бэкап
+        if (lastBackupDate !== today) {
+            console.log('📦 Создание автоматического бэкапа...');
+            
+            try {
+                // Подготавливаем данные для бэкапа
+                const backupData = {
+                    employees: this.data.employees,
+                    lastSave: new Date().toISOString(),
+                    appVersion: '3.1',
+                    currentMonth: this.data.currentMonth,
+                    currentYear: this.data.currentYear,
+                    backupDate: new Date().toISOString(),
+                    autoBackup: true,
+                    note: 'Автоматический бэкап'
+                };
+                
+                // Сохраняем бэкап с ключом, содержащим дату
+                const backupKey = `timesheet_autobackup_${today}`;
+                localStorage.setItem(backupKey, JSON.stringify(backupData));
+                
+                // Сохраняем дату последнего бэкапа
+                localStorage.setItem('lastAutoBackupDate', today);
+                
+                // Оставляем только последние 7 бэкапов
+                this.cleanupOldBackups();
+                
+                console.log('✅ Автобэкап создан:', backupKey);
+                
+            } catch (error) {
+                console.error('Ошибка при создании автобэкапа:', error);
+            }
+        }
+    }, 3600000); // 3600000 мс = 1 час
+},
+
+// Очистка старых бэкапов
+cleanupOldBackups: function() {
+    const backupKeys = [];
+    
+    // Собираем все ключи автобэкапов
+    for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key.startsWith('timesheet_autobackup_')) {
+            backupKeys.push(key);
+        }
+    }
+    
+    // Сортируем по дате (старые сначала)
+    backupKeys.sort();
+    
+    // Удаляем старые бэкапы, оставляя только последние 7
+    while (backupKeys.length > 7) {
+        const oldKey = backupKeys.shift();
+        localStorage.removeItem(oldKey);
+        console.log('🗑️ Удален старый бэкап:', oldKey);
+    }
+},
+
+// Метод для просмотра всех бэкапов (для отладки)
+showAllBackups: function() {
+    console.log('📋 Все бэкапы в LocalStorage:');
+    let backupCount = 0;
+    
+    for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key.startsWith('timesheet_')) {
+            try {
+                const data = JSON.parse(localStorage.getItem(key));
+                const date = new Date(data.backupDate || data.lastSave).toLocaleString();
+                console.log(`${key}: ${date} (${data.employees?.length || 0} сотрудников)`);
+                backupCount++;
+            } catch (e) {
+                console.log(`${key}: (невозможно прочитать)`);
+            }
+        }
+    }
+    
+    console.log(`Всего бэкапов: ${backupCount}`);
+},
+
+  // Добавьте этот метод внутрь TimeSheetApp
+fixAllButtonsGlobally: function() {
+    console.log('🔧 Глобальный фикс всех кнопок...');
+    
+    // Фиксим кнопки в основном интерфейсе
+    document.querySelectorAll('button').forEach(btn => {
+        if (btn.classList.contains('btn-secondary') || 
+            btn.textContent.includes('Отмена') || 
+            btn.textContent.includes('Закрыть')) {
+            
+            btn.style.cssText = `
+                background: #6b7280 !important;
+                color: white !important;
+                border: none !important;
+                padding: 10px 20px !important;
+                border-radius: 6px !important;
+                font-weight: 500 !important;
+                cursor: pointer !important;
+                display: inline-flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                gap: 8px !important;
+                transition: all 0.2s ease !important;
+                min-width: 100px !important;
+                font-size: 0.95rem !important;
+                margin: 0 5px !important;
+            `;
+        }
+    });
+    
+    console.log('✅ Все кнопки исправлены');
+},  
 };
 
 // Инициализация при загрузке страницы
@@ -2497,8 +3941,7 @@ document.addEventListener('DOMContentLoaded', function() {
     console.clear();
     console.log('🚀 Запуск приложения учета рабочего времени...');
     
-    // Добавление стилей для анимаций
-    const style = document.createElement('style');
+     const style = document.createElement('style');
     style.textContent = `
         @keyframes slideInRight {
             from {
@@ -2529,20 +3972,6 @@ document.addEventListener('DOMContentLoaded', function() {
         
         .highlight-column {
             background-color: rgba(79, 70, 229, 0.1) !important;
-            position: relative;
-            z-index: 1;
-        }
-        
-        .highlight-column::after {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            border: 2px solid rgba(79, 70, 229, 0.3);
-            pointer-events: none;
-            z-index: 2;
         }
         
         .weekday-header {
@@ -2565,15 +3994,117 @@ document.addEventListener('DOMContentLoaded', function() {
             animation: slideInRight 0.3s ease;
         }
         
-        /* Стили для кнопок в таблице */
-        .employee-checkbox {
-            width: 18px;
-            height: 18px;
-            cursor: pointer;
-            accent-color: #4f46e5;
+        /* ФИКС ДЛЯ ТАБЛИЦЫ - правильные z-index */
+        .time-table thead th {
+            position: sticky !important;
+            top: 0 !important;
+            z-index: 100 !important;
+            background: #f8f9fa !important;
         }
         
-        /* Стили для загрузки */
+        .time-table thead th:first-child,
+        .time-table thead th:nth-child(2),
+        .time-table thead th:nth-child(3),
+        .time-table thead th:nth-child(4),
+        .time-table thead th:nth-child(5),
+        .time-table thead th:nth-child(6) {
+            z-index: 101 !important;
+        }
+        
+        .time-table tbody td:first-child,
+        .time-table tbody td:nth-child(2),
+        .time-table tbody td:nth-child(3) {
+            position: sticky !important;
+            left: 0;
+            background: white !important;
+            z-index: 90 !important;
+        }
+        
+        .time-table tbody td:first-child {
+            left: 0;
+            z-index: 91 !important;
+        }
+        
+        .time-table tbody td:nth-child(2) {
+            left: 50px;
+            z-index: 91 !important;
+        }
+        
+        .time-table tbody td:nth-child(3) {
+            left: 100px;
+            z-index: 91 !important;
+        }
+        
+        .time-table tbody tr.selected td {
+            background: linear-gradient(90deg, rgba(79, 70, 229, 0.05), white) !important;
+            z-index: 95 !important;
+        }
+        
+        /* Мини-график */
+        .mini-chart {
+            position: relative;
+            min-height: 3rem;
+            display: flex !important;
+            align-items: flex-end;
+            gap: 1px;
+        }
+        
+        .chart-bar {
+            flex: 1;
+            min-width: 2px;
+            max-width: 4px;
+            transition: all 0.2s ease;
+            border-radius: 2px 2px 0 0;
+        }
+        
+        .chart-bar:hover {
+            opacity: 0.8;
+            transform: scaleY(1.1);
+        }
+        
+        .chart-bar-empty {
+            opacity: 0.2;
+        }
+        
+        .bar-day-label {
+            font-size: 0.5rem;
+            opacity: 0.6;
+            margin-top: 2px;
+        }
+        
+        .no-chart-data {
+            opacity: 0.5;
+        }
+        
+        /* Индикатор горизонтального скролла */
+        .table-container::after {
+            content: '↔';
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            background: #4f46e5;
+            color: white;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0.7;
+            animation: pulse 2s infinite;
+            pointer-events: none;
+            z-index: 1000;
+            font-size: 14px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 0.7; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.1); }
+            100% { opacity: 0.7; transform: scale(1); }
+        }
+        
+        /* Загрузка */
         .loading {
             position: fixed;
             top: 0;
@@ -2666,6 +4197,62 @@ document.addEventListener('DOMContentLoaded', function() {
         
         console.log('🎉 Приложение успешно запущено!');
     }, 500);
+
+    // ЭКСТРЕННЫЙ ФИКС - ПЕРЕГЕНЕРАЦИЯ ТАБЛИЦЫ С ПРАВИЛЬНЫМИ Z-INDEX
+function fixTableZIndex() {
+    const table = document.querySelector('.time-table');
+    if (!table) return;
+    
+    // Сбросим все z-index
+    table.querySelectorAll('th, td').forEach(cell => {
+        cell.style.zIndex = '';
+        cell.style.position = '';
+    });
+    
+    // Установим правильные z-index
+    // 1. Заголовки
+    table.querySelectorAll('thead th').forEach((th, index) => {
+        th.style.position = 'sticky';
+        th.style.zIndex = '1000';
+        th.style.top = '0';
+        th.style.background = '#f8f9fa';
+        
+        // Фиксируем первые 3 колонки
+        if (index < 3) {
+            th.style.left = `${index * 50}px`;
+            th.style.zIndex = '1001';
+            th.style.boxShadow = '2px 0 5px rgba(0,0,0,0.1)';
+        }
+    });
+    
+    // 2. Ячейки тела таблицы
+    table.querySelectorAll('tbody td').forEach((td, index) => {
+        const rowIndex = td.parentElement.rowIndex;
+        const cellIndex = td.cellIndex;
+        
+        // Фиксируем первые 3 колонки
+        if (cellIndex < 3) {
+            td.style.position = 'sticky';
+            td.style.left = `${cellIndex * 50}px`;
+            td.style.zIndex = '900'; // Ниже заголовков
+            td.style.background = 'white';
+            td.style.boxShadow = '2px 0 5px rgba(0,0,0,0.1)';
+            
+            // Увеличиваем z-index для каждой строки
+            td.style.zIndex = (900 + rowIndex).toString();
+        } else {
+            td.style.zIndex = '1';
+        }
+    });
+    
+    console.log('✅ Z-index исправлен');
+}
+
+// Запустите после загрузки страницы
+setTimeout(fixTableZIndex, 1000);
+
+
+
 });
 
 // Глобальные методы для отладки (только для разработки)
