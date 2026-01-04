@@ -2494,3 +2494,725 @@ strong {
 .modal-footer .btn:active {
     transform: translateY(0) !important;
 }
+
+/* УМНЫЕ ПОДСКАЗКИ ДЛЯ СОТРУДНИКОВ */
+.employee-stats-tooltip {
+    position: fixed;
+    z-index: 10000;
+    background: white;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 16px;
+    width: 280px;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+    animation: fadeIn 0.2s ease;
+    pointer-events: none;
+}
+
+.employee-stats-tooltip h4 {
+    margin: 0 0 12px 0;
+    color: #1f2937;
+    font-size: 1rem;
+    font-weight: 600;
+    border-bottom: 1px solid #f3f4f6;
+    padding-bottom: 8px;
+}
+
+.stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.stat-item {
+    display: flex;
+    flex-direction: column;
+}
+
+.stat-label {
+    color: #6b7280;
+    font-size: 0.8rem;
+    margin-bottom: 2px;
+}
+
+.stat-value {
+    color: #1f2937;
+    font-weight: 600;
+    font-size: 0.95rem;
+}
+
+.stats-footer {
+    border-top: 1px solid #f3f4f6;
+    padding-top: 10px;
+    color: #6b7280;
+    font-size: 0.8rem;
+}
+
+.employee-name-cell {
+    cursor: help;
+    position: relative;
+}
+
+.employee-name-cell:hover {
+    background: #f9fafb;
+}
+
+/* Анимация появления */
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* ============================================= */
+/* ТЕМНАЯ ТЕМА - ПОЛНЫЙ И ИСПРАВЛЕННЫЙ ВАРИАНТ */
+/* ============================================= */
+
+[data-theme="dark"] {
+    /* ЦВЕТОВАЯ ПАЛИТРА */
+    --color-bg: #0f172a;           /* Фон страницы */
+    --color-surface: #1e293b;      /* Основные поверхности */
+    --color-surface-light: #334155;/* Светлые поверхности */
+    --color-surface-dark: #0f172a; /* Темные поверхности */
+    --color-text: #f8fafc;         /* Основной текст */
+    --color-text-muted: #cbd5e1;   /* Второстепенный текст */
+    --color-text-light: #94a3b8;   /* Светлый текст */
+    --color-border: #475569;       /* Границы */
+    --color-border-light: #64748b; /* Светлые границы */
+    --color-hover: #334155;        /* Ховер-эффекты */
+    --color-primary: #6366f1;      /* Основной акцент */
+    --color-success: #10b981;      /* Успех */
+    --color-danger: #ef4444;       /* Ошибка */
+    --color-warning: #f59e0b;      /* Предупреждение */
+    --color-info: #3b82f6;         /* Информация */
+}
+
+/* ОСНОВНОЙ ФОН */
+[data-theme="dark"] body {
+    background-color: var(--color-bg);
+    color: var(--color-text);
+}
+
+/* КОНТЕЙНЕР */
+[data-theme="dark"] .container {
+    background: var(--color-surface);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+}
+
+/* ========== ШАПКА ========== */
+[data-theme="dark"] .header {
+    background: linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+    color: white !important;
+}
+
+/* Главный заголовок с иконкой часов */
+[data-theme="dark"] .header h1 {
+    color: white !important;
+    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+[data-theme="dark"] .header h1 i.fa-clock {
+    color: #60a5fa !important;
+    text-shadow: 0 0 10px rgba(96, 165, 250, 0.5);
+}
+
+[data-theme="dark"] .realtime-indicator {
+    background: rgba(96, 165, 250, 0.2) !important;
+    color: #93c5fd !important;
+    border: 1px solid rgba(96, 165, 250, 0.3) !important;
+    backdrop-filter: blur(10px);
+}
+
+/* Название месяца */
+[data-theme="dark"] .month-selector h2 {
+    color: white !important;
+    font-size: 1.8rem !important;
+    font-weight: 700 !important;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+    background: linear-gradient(135deg, #60a5fa 0%, #3b82f6 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent !important;
+    padding: 0 15px;
+    border-radius: 8px;
+    min-width: 200px;
+    text-align: center;
+}
+
+/* Кнопки навигации по месяцам */
+[data-theme="dark"] .month-selector button {
+    background: rgba(255, 255, 255, 0.1);
+    color: white;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    transition: all 0.2s ease;
+}
+
+[data-theme="dark"] .month-selector button:hover {
+    background: rgba(255, 255, 255, 0.2);
+    border-color: rgba(255, 255, 255, 0.3);
+}
+
+/* ========== ПАНЕЛЬ АНАЛИТИКИ ========== */
+[data-theme="dark"] .analytics-panel {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 20px;
+    padding: 25px;
+    align-items: stretch; /* Растягиваем элементы */
+}
+
+[data-theme="dark"] .stat-info {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex-grow: 1;
+}
+
+[data-theme="dark"] .stat-card {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    backdrop-filter: blur(10px);
+    transition: all 0.3s ease;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center; /* Центрируем по горизонтали */
+    justify-content: center; /* Центрируем по вертикали */
+    text-align: center; /* Центрируем текст */
+    min-height: 140px; /* Фиксированная высота */
+}
+
+[data-theme="dark"] .stat-card:hover {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.2);
+    transform: translateY(-3px);
+}
+
+/* ИКОНКИ СТАТИСТИКИ */
+[data-theme="dark"] .stat-card i {
+    font-size: 2rem !important; /* Увеличиваем */
+    margin-bottom: 12px; /* Отступ снизу */
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.1);
+    padding: 10px;
+}
+
+/* Цвета иконок с фоном */
+[data-theme="dark"] .stat-card:nth-child(1) i {
+    color: #10b981 !important;
+    background: rgba(16, 185, 129, 0.15);
+}
+[data-theme="dark"] .stat-card:nth-child(2) i {
+    color: #3b82f6 !important;
+    background: rgba(59, 130, 246, 0.15);
+}
+[data-theme="dark"] .stat-card:nth-child(3) i {
+    color: #ef4444 !important;
+    background: rgba(239, 68, 68, 0.15);
+}
+[data-theme="dark"] .stat-card:nth-child(4) i {
+    color: #f59e0b !important;
+    background: rgba(245, 158, 11, 0.15);
+}
+[data-theme="dark"] .stat-card:nth-child(5) i {
+    color: #8b5cf6 !important;
+    background: rgba(139, 92, 246, 0.15);
+}
+
+/* ЦИФРЫ И ТЕКСТ */
+[data-theme="dark"] .stat-value {
+    color: white !important;
+    font-size: 2rem !important;
+    font-weight: 800;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    margin: 5px 0;
+    line-height: 1.2;
+}
+
+[data-theme="dark"] .stat-label {
+    color: #94a3b8 !important;
+    font-size: 0.9rem;
+    font-weight: 500;
+    margin-top: 5px;
+    opacity: 0.9;
+}
+
+/* ========== ТАБЛИЦА ========== */
+[data-theme="dark"] .time-table {
+    background: var(--color-surface);
+    border: 2px solid var(--color-border);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+/* ЗАГОЛОВКИ ТАБЛИЦЫ */
+[data-theme="dark"] .time-table th {
+    background: linear-gradient(135deg, #2d3748 0%, #4a5568 100%) !important;
+    color: white !important;
+    border-bottom: 2px solid #64748b !important;
+    border-right: 1px solid #4a5568 !important;
+    font-weight: 700 !important;
+    text-transform: uppercase;
+    font-size: 0.85rem;
+    letter-spacing: 0.5px;
+    padding: 12px 8px;
+}
+
+[data-theme="dark"] .time-table th.days-header {
+    background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%) !important;
+    color: white !important;
+    font-size: 1rem;
+}
+
+/* ФИКСИРОВАННЫЕ КОЛОНКИ (№, ФИО, Отдел, Должность, Таб.№) */
+[data-theme="dark"] .time-table th:nth-child(-n+6),
+[data-theme="dark"] .time-table td:nth-child(-n+6) {
+    background: #2d3748 !important;
+    color: white !important;
+    border-right: 2px solid #475569 !important;
+    position: sticky;
+    z-index: 10;
+}
+
+/* Первая колонка (чекбокс) - темнее */
+[data-theme="dark"] .time-table th:first-child,
+[data-theme="dark"] .time-table td:first-child {
+    background: #1e293b !important;
+    border-right: 2px solid #374151 !important;
+}
+
+/* Вторая колонка (№) */
+[data-theme="dark"] .time-table th:nth-child(2),
+[data-theme="dark"] .time-table td:nth-child(2) {
+    background: #2d3748 !important;
+}
+
+/* ФИО и текст в фиксированных колонках */
+[data-theme="dark"] .time-table td:nth-child(3) { /* ФИО */
+    color: white !important;
+    font-weight: 600;
+    background: #374151 !important;
+}
+
+[data-theme="dark"] .time-table td:nth-child(4), /* Отдел */
+[data-theme="dark"] .time-table td:nth-child(5), /* Должность */
+[data-theme="dark"] .time-table td:nth-child(6) { /* Таб. номер */
+    color: #e2e8f0 !important;
+    background: #2d3748 !important;
+}
+
+/* ЧЕТНЫЕ СТРОКИ */
+[data-theme="dark"] .time-table tbody tr:nth-child(even) td {
+    background: rgba(255, 255, 255, 0.02) !important;
+}
+
+[data-theme="dark"] .time-table tbody tr:nth-child(even) td:nth-child(-n+6) {
+    background: #374151 !important;
+}
+
+/* ХОВЕР НА СТРОКЕ */
+[data-theme="dark"] .time-table tbody tr:hover td {
+    background: rgba(255, 255, 255, 0.05) !important;
+}
+
+[data-theme="dark"] .time-table tbody tr:hover td:nth-child(-n+6) {
+    background: #4b5563 !important;
+}
+
+/* ЯЧЕЙКИ С ДАННЫМИ */
+[data-theme="dark"] .mark-cell {
+    color: white !important;
+    font-weight: 600;
+    background: #2d3748 !important;
+    border: 1px solid #4a5568 !important;
+    transition: all 0.2s ease;
+}
+
+[data-theme="dark"] .mark-cell:hover {
+    background: #3b4354 !important;
+    transform: scale(1.05);
+    z-index: 5;
+}
+
+/* ЦВЕТНЫЕ ОТМЕТКИ (сохраняем цвета но с темным фоном) */
+[data-theme="dark"] .mark-cell[style*="background-color"] {
+    border: 2px solid rgba(255, 255, 255, 0.3) !important;
+    font-weight: 700;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+/* ВЫХОДНЫЕ ДНИ */
+[data-theme="dark"] .weekend {
+    background: #374151 !important;
+    color: #9ca3af !important;
+    border-color: #4b5563 !important;
+}
+
+/* СЕГОДНЯШНИЙ ДЕНЬ */
+[data-theme="dark"] .today {
+    background: rgba(79, 70, 229, 0.3) !important;
+    border: 2px solid rgba(99, 102, 241, 0.6) !important;
+    color: white !important;
+    box-shadow: inset 0 0 10px rgba(99, 102, 241, 0.3);
+}
+
+/* ГРАФИК */
+[data-theme="dark"] .chart-cell {
+    background: #1e293b !important;
+    border-left: 2px solid #475569 !important;
+}
+
+[data-theme="dark"] .mini-chart {
+    background: rgba(0, 0, 0, 0.2);
+    border-radius: 4px;
+    padding: 5px;
+}
+
+/* ЧЕКБОКСЫ */
+[data-theme="dark"] .employee-checkbox {
+    accent-color: #6366f1;
+    width: 18px;
+    height: 18px;
+    cursor: pointer;
+}
+
+/* ========== ПАНЕЛИ УПРАВЛЕНИЯ ========== */
+[data-theme="dark"] .table-controls,
+[data-theme="dark"] .controls {
+    background: #1e293b;
+    border: 1px solid #475569;
+    border-radius: 8px;
+    padding: 15px;
+    margin: 10px 0;
+}
+
+/* ПОИСК */
+[data-theme="dark"] .search-box {
+    background: #374151;
+    border: 1px solid #4b5563;
+    border-radius: 8px;
+    padding: 8px 12px;
+}
+
+[data-theme="dark"] .search-box i {
+    color: #94a3b8 !important;
+}
+
+[data-theme="dark"] .search-box input {
+    color: white !important;
+    background: transparent;
+    border: none;
+}
+
+[data-theme="dark"] .search-box input::placeholder {
+    color: #9ca3af !important;
+}
+
+/* ИНФОРМАЦИЯ О ВЫБРАННЫХ */
+[data-theme="dark"] .selection-info {
+    color: #cbd5e1;
+    background: rgba(255, 255, 255, 0.05);
+    padding: 8px 12px;
+    border-radius: 6px;
+}
+
+[data-theme="dark"] .selection-info i {
+    color: #10b981 !important;
+}
+
+[data-theme="dark"] .selection-info strong {
+    color: white !important;
+}
+
+/* ========== КНОПКИ ========== */
+[data-theme="dark"] .btn {
+    border: 2px solid transparent;
+    border-radius: 8px;
+    padding: 10px 20px;
+    font-weight: 600;
+    font-size: 0.95rem;
+    transition: all 0.3s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+}
+
+/* ИКОНКИ В КНОПКАХ */
+[data-theme="dark"] .btn i {
+    color: white !important;
+    font-size: 1rem;
+}
+
+/* ЦВЕТА КНОПОК */
+[data-theme="dark"] .btn-primary {
+    background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%) !important;
+    color: white !important;
+    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
+}
+
+[data-theme="dark"] .btn-secondary {
+    background: linear-gradient(135deg, #4b5563 0%, #6b7280 100%) !important;
+    color: white !important;
+    box-shadow: 0 4px 12px rgba(75, 85, 99, 0.3);
+}
+
+[data-theme="dark"] .btn-success {
+    background: linear-gradient(135deg, #059669 0%, #10b981 100%) !important;
+    color: white !important;
+    box-shadow: 0 4px 12px rgba(5, 150, 105, 0.3);
+}
+
+[data-theme="dark"] .btn-danger {
+    background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%) !important;
+    color: white !important;
+    box-shadow: 0 4px 12px rgba(220, 38, 38, 0.3);
+}
+
+[data-theme="dark"] .btn-warning {
+    background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%) !important;
+    color: white !important;
+    box-shadow: 0 4px 12px rgba(217, 119, 6, 0.3);
+}
+
+[data-theme="dark"] .btn-info {
+    background: linear-gradient(135deg, #0ea5e9 0%, #38bdf8 100%) !important;
+    color: white !important;
+    box-shadow: 0 4px 12px rgba(14, 165, 233, 0.3);
+}
+
+/* Специальные кнопки */
+[data-theme="dark"] .btn-print {
+    background: linear-gradient(135deg, #6b7280 0%, #9ca3af 100%) !important;
+}
+
+[data-theme="dark"] .btn-save {
+    background: linear-gradient(135deg, #10b981 0%, #34d399 100%) !important;
+}
+
+[data-theme="dark"] .btn-backup {
+    background: linear-gradient(135deg, #8b5cf6 0%, #a78bfa 100%) !important;
+}
+
+[data-theme="dark"] .btn-calendar {
+    background: linear-gradient(135deg, #0ea5e9 0%, #38bdf8 100%) !important;
+}
+
+[data-theme="dark"] .btn-export {
+    background: linear-gradient(135deg, #7c3aed 0%, #8b5cf6 100%) !important;
+}
+
+[data-theme="dark"] .btn-planning {
+    background: linear-gradient(135deg, #ec4899 0%, #f472b6 100%) !important;
+}
+
+/* ХОВЕР ЭФФЕКТ ДЛЯ ВСЕХ КНОПОК */
+[data-theme="dark"] .btn:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+    border-color: rgba(255, 255, 255, 0.2);
+}
+
+/* ========== МОДАЛЬНЫЕ ОКНА ========== */
+[data-theme="dark"] .modal-content {
+    background: #1e293b;
+    color: white;
+    border: 2px solid #475569;
+    box-shadow: 0 25px 50px rgba(0, 0, 0, 0.5);
+    border-radius: 12px;
+}
+
+[data-theme="dark"] .modal-header {
+    background: linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%);
+    color: white;
+    border-bottom: 1px solid #475569;
+    padding: 20px;
+    border-radius: 12px 12px 0 0;
+}
+
+[data-theme="dark"] .modal-header h3 {
+    color: white !important;
+}
+
+[data-theme="dark"] .modal-header i {
+    color: #60a5fa !important;
+}
+
+[data-theme="dark"] .modal-body {
+    background: #1e293b;
+    padding: 25px;
+}
+
+[data-theme="dark"] .modal-footer {
+    background: rgba(0, 0, 0, 0.2);
+    border-top: 1px solid #475569;
+    padding: 20px;
+    border-radius: 0 0 12px 12px;
+}
+
+/* ФОРМЫ В МОДАЛКАХ */
+[data-theme="dark"] input,
+[data-theme="dark"] select,
+[data-theme="dark"] textarea {
+    background: #374151;
+    color: white;
+    border: 1px solid #4b5563;
+    border-radius: 6px;
+    padding: 10px;
+}
+
+[data-theme="dark"] input:focus,
+[data-theme="dark"] select:focus,
+[data-theme="dark"] textarea:focus {
+    border-color: #6366f1;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.3);
+    outline: none;
+}
+
+/* ========== ИНФОРМАЦИЯ В ТАБЛИЦЕ ========== */
+[data-theme="dark"] .table-info {
+    background: #1e293b;
+    border: 1px solid #475569;
+    border-radius: 8px;
+    color: #cbd5e1;
+    padding: 15px;
+    margin-top: 10px;
+}
+
+[data-theme="dark"] .info-text {
+    color: #94a3b8;
+}
+
+[data-theme="dark"] .info-text strong {
+    color: white !important;
+}
+
+[data-theme="dark"] .info-text i {
+    color: #60a5fa !important;
+    margin-right: 8px;
+}
+
+/* СТАТУС СОХРАНЕНИЯ */
+[data-theme="dark"] .status-saved {
+    color: #10b981 !important;
+    font-weight: 600;
+}
+
+[data-theme="dark"] .status-unsaved {
+    color: #ef4444 !important;
+    font-weight: 600;
+}
+
+/* ========== ФУТЕР ========== */
+[data-theme="dark"] .footer {
+    background: #1e293b;
+    border-top: 2px solid #475569;
+    color: #94a3b8;
+    padding: 20px;
+    margin-top: 20px;
+    border-radius: 8px 8px 0 0;
+}
+
+[data-theme="dark"] .footer p {
+    color: #cbd5e1;
+}
+
+[data-theme="dark"] .footer small {
+    color: #94a3b8;
+}
+
+/* ========== ПОДСКАЗКИ СОТРУДНИКОВ ========== */
+[data-theme="dark"] .employee-stats-tooltip {
+    background: #1e293b;
+    border: 2px solid #475569;
+    color: white;
+    box-shadow: 0 15px 35px rgba(0, 0, 0, 0.5);
+}
+
+[data-theme="dark"] .employee-stats-tooltip h4 {
+    color: white;
+    border-bottom: 1px solid #475569;
+}
+
+[data-theme="dark"] .stat-label {
+    color: #94a3b8 !important;
+}
+
+[data-theme="dark"] .stat-value {
+    color: white !important;
+}
+
+[data-theme="dark"] .stats-footer {
+    border-top: 1px solid #475569;
+    color: #94a3b8;
+}
+
+/* ========== КАЛЕНДАРЬ ОТПУСКОВ ========== */
+[data-theme="dark"] .year-calendar-container {
+    background: #1e293b;
+    border: 1px solid #475569;
+}
+
+[data-theme="dark"] .calendar-month {
+    background: #1e293b;
+    border: 1px solid #475569;
+}
+
+[data-theme="dark"] .month-header {
+    color: white;
+    border-bottom: 1px solid #475569;
+}
+
+[data-theme="dark"] .calendar-day {
+    color: #e2e8f0;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+[data-theme="dark"] .calendar-day.vacation {
+    background: rgba(14, 165, 233, 0.3);
+    color: #7dd3fc;
+    border-color: rgba(14, 165, 233, 0.5);
+}
+
+[data-theme="dark"] .calendar-day.sick {
+    background: rgba(245, 158, 11, 0.3);
+    color: #fcd34d;
+    border-color: rgba(245, 158, 11, 0.5);
+}
+
+[data-theme="dark"] .calendar-day.business {
+    background: rgba(139, 92, 246, 0.3);
+    color: #c4b5fd;
+    border-color: rgba(139, 92, 246, 0.5);
+}
+
+/* ========== УВЕДОМЛЕНИЯ ========== */
+[data-theme="dark"] .notification {
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(10px);
+}
+
+/* ========== ПЕРЕКЛЮЧАТЕЛЬ ТЕМЫ ========== */
+[data-theme="dark"] .theme-switcher button {
+    background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%);
+    color: #1f2937 !important;
+    border: none;
+    box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
+}
+
+[data-theme="dark"] .theme-switcher button:hover {
+    background: linear-gradient(135deg, #fbbf24 0%, #fcd34d 100%);
+    transform: translateY(-2px);
+}
+
+[data-theme="dark"] .theme-switcher i {
+    color: #1f2937 !important;
+}

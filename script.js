@@ -25,12 +25,79 @@ const TimeSheetApp = {
         lastSaveTime: null,
         history: [],
         historyIndex: -1,
-        maxHistorySize: 50
+        maxHistorySize: 50,
+        currentTheme: 'light' 
     },
+// Добавьте метод для переключения темы
+toggleTheme: function() {
+    const html = document.documentElement;
+    const currentTheme = html.getAttribute('data-theme') || 'light';
+    const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+    
+    // Применяем тему
+    html.setAttribute('data-theme', newTheme);
+    this.data.currentTheme = newTheme;
+    
+    // Обновляем иконку и текст
+    const icon = document.querySelector('#theme-toggle i');
+    const label = document.querySelector('.theme-label');
+    
+    if (icon) {
+        if (newTheme === 'dark') {
+            icon.className = 'fas fa-sun';
+            icon.style.color = '#fbbf24';
+            if (label) label.textContent = 'Светлая';
+        } else {
+            icon.className = 'fas fa-moon';
+            icon.style.color = '#1f2937';
+            if (label) label.textContent = 'Темная';
+        }
+    }
+    
+    // Обновляем заголовок для немедленного отображения
+    const headerTitle = document.querySelector('.header h1');
+    const monthTitle = document.querySelector('#current-month');
+    
+    if (newTheme === 'dark') {
+        if (headerTitle) headerTitle.style.color = 'white';
+        if (monthTitle) monthTitle.style.color = '#e2e8f0';
+    } else {
+        if (headerTitle) headerTitle.style.color = '';
+        if (monthTitle) monthTitle.style.color = '';
+    }
+    
+    // Сохраняем тему
+    localStorage.setItem('timesheet_theme', newTheme);
+    
+    // Показываем уведомление
+    this.showNotification(
+        `Тема изменена: ${newTheme === 'dark' ? 'Тёмная 🌙' : 'Светлая ☀️'}`,
+        'info'
+    );
+},
+
+// Добавьте метод для загрузки темы
+loadTheme: function() {
+    const savedTheme = localStorage.getItem('timesheet_theme') || 'light';
+    const html = document.documentElement;
+    
+    html.setAttribute('data-theme', savedTheme);
+    this.data.currentTheme = savedTheme;
+    
+    // Устанавливаем иконку
+    const icon = document.querySelector('#theme-toggle i');
+    if (icon) {
+        icon.className = savedTheme === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
+    }
+},
+    
     
     // Инициализация
     init: function() {
         console.log('🚀 Инициализация приложения...');
+
+        // Загружаем тему
+        this.loadTheme();
         this.setCurrentDate();
         this.initEventListeners();
         this.loadFromLocalStorage();
@@ -854,6 +921,12 @@ const TimeSheetApp = {
                 this.closeAllModals();
             }
         });
+
+        // Удаляем тултипы при скролле
+        window.addEventListener('scroll', () => {
+            const tooltips = document.querySelectorAll('.employee-stats-tooltip');
+            tooltips.forEach(tooltip => tooltip.remove());
+            });
         
         // Закрытие модалок по клику на фон
         document.querySelectorAll('.modal').forEach(modal => {
@@ -863,6 +936,11 @@ const TimeSheetApp = {
                 }
             });
         });
+
+        // Тема
+document.getElementById('theme-toggle').addEventListener('click', () => {
+    this.toggleTheme();
+});
     },
     
     // Генерация таблицы
@@ -1066,6 +1144,10 @@ const TimeSheetApp = {
             // ФИО
             const tdName = document.createElement('td');
             tdName.textContent = employee.fullName;
+            tdName.className = 'employee-name-cell';
+            tdName.addEventListener('mouseenter', () => {
+            this.showEmployeeStatsTooltip(employee.id, tdName);
+                });
             tr.appendChild(tdName);
             
             // Отдел
@@ -3932,7 +4014,98 @@ fixAllButtonsGlobally: function() {
     });
     
     console.log('✅ Все кнопки исправлены');
-},  
+    },  
+
+// УМНЫЕ ПОДСКАЗКИ - метод для показа статистики
+showEmployeeStatsTooltip: function(employeeId, element) {
+    // Удаляем старые тултипы
+    const oldTooltip = document.querySelector('.employee-stats-tooltip');
+    if (oldTooltip) oldTooltip.remove();
+    
+    const employee = this.data.employees.find(e => e.id == employeeId);
+    if (!employee) return;
+    
+    const monthKey = this.getMonthKey();
+    let totalHours = 0;
+    let daysWorked = 0;
+    let absentDays = 0;
+    let vacationDays = 0;
+    let sickDays = 0;
+    
+    // Считаем статистику
+    if (employee.hours && employee.hours[monthKey]) {
+        for (let day = 1; day <= this.data.daysInMonth; day++) {
+            const dayData = employee.hours[monthKey][day] || { mark: '', hours: 0 };
+            const hours = dayData.hours || 0;
+            const mark = dayData.mark || '';
+            
+            totalHours += hours;
+            
+            if (hours > 0) daysWorked++;
+            if (!mark && hours === 0) absentDays++;
+            if (mark === 'ОТ') vacationDays++;
+            if (mark === 'Б') sickDays++;
+        }
+    }
+    
+    const avgHours = daysWorked > 0 ? (totalHours / daysWorked).toFixed(1) : '0';
+    
+    // Создаем HTML тултипа
+    const tooltip = document.createElement('div');
+    tooltip.className = 'employee-stats-tooltip';
+    tooltip.innerHTML = `
+        <h4>${employee.fullName}</h4>
+        <div class="stats-grid">
+            <div class="stat-item">
+                <span class="stat-label">Всего часов:</span>
+                <span class="stat-value">${totalHours}</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Среднее/день:</span>
+                <span class="stat-value">${avgHours}ч</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Отработано дней:</span>
+                <span class="stat-value">${daysWorked}</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Пропусков:</span>
+                <span class="stat-value">${absentDays}</span>
+            </div>
+            ${vacationDays > 0 ? `
+            <div class="stat-item">
+                <span class="stat-label">Отпуск:</span>
+                <span class="stat-value">${vacationDays} дн.</span>
+            </div>` : ''}
+            ${sickDays > 0 ? `
+            <div class="stat-item">
+                <span class="stat-label">Больничный:</span>
+                <span class="stat-value">${sickDays} дн.</span>
+            </div>` : ''}
+        </div>
+        <div class="stats-footer">
+            <small>${employee.department} • ${employee.position}</small>
+        </div>
+    `;
+    
+    // Позиционируем рядом с элементом
+    const rect = element.getBoundingClientRect();
+    tooltip.style.left = `${rect.right + 10}px`;
+    tooltip.style.top = `${rect.top}px`;
+    
+    document.body.appendChild(tooltip);
+    
+    // Удаляем тултип при уходе мыши
+    const removeTooltip = () => {
+        if (tooltip.parentNode) {
+            tooltip.parentNode.removeChild(tooltip);
+        }
+    };
+    
+    element.addEventListener('mouseleave', removeTooltip, { once: true });
+    tooltip.addEventListener('mouseenter', removeTooltip);
+},
+
 };
 
 // Инициализация при загрузке страницы
